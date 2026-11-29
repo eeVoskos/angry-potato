@@ -1,0 +1,120 @@
+import './styles.css';
+import './ui/arcade.css';
+import { AudioManager } from './audio/audioManager';
+import { CAMPAIGN_LEVELS } from './data/levels';
+import { GameEngine } from './game/gameEngine';
+import { InputManager } from './input/inputManager';
+import { SaveManager } from './storage/saveManager';
+import { HudView } from './ui/hud';
+import { MenuSystem } from './ui/menuSystem';
+import { TouchControls } from './ui/touchControls';
+import { HEAVY_COST } from './game/combatBalance';
+
+function bootstrap(): void {
+  const canvasContainer = document.getElementById('canvas-container') as HTMLElement;
+  const hudLayer = document.getElementById('hud-layer') as HTMLElement;
+  const touchLayer = document.getElementById('touch-layer') as HTMLElement;
+  const menuLayer = document.getElementById('menu-layer') as HTMLElement;
+  const rotateOverlay = document.getElementById('rotate-overlay') as HTMLElement;
+  const dismissRotateBtn = document.getElementById('dismiss-rotate-btn') as HTMLButtonElement;
+
+  const save = new SaveManager();
+  const audio = new AudioManager();
+  audio.setVolumes(save.getData().volumes);
+
+  const input = new InputManager(
+    save.getData().selectedControl,
+    save.getData().gamepadPreset,
+    save.getData().gamepadOverrides
+  );
+  const touchControls = new TouchControls(touchLayer, input);
+
+  let engine: GameEngine;
+  let menu: MenuSystem;
+
+  const syncTouchVisibility = () => {
+    const playing = menu?.getScreen() === 'playing';
+    const isTouch = input.getEffectiveScheme() === 'touch';
+    const inKnockout = canvasContainer.parentElement?.classList.contains('showing-ko');
+    touchControls.setVisible(Boolean(playing && isTouch && !inKnockout));
+  };
+
+  const hud = new HudView(hudLayer, () => {
+    if (menu.getScreen() === 'playing') {
+      engine.setPaused(true);
+      hud.setVisible(false);
+      touchControls.setVisible(false);
+      menu.showScreen('paused');
+    }
+  });
+
+  engine = new GameEngine(canvasContainer, audio, input, save, {
+    getScreen: () => menu.getScreen(),
+    onHudUpdate: (snap) => {
+      hud.update(snap);
+      touchControls.setExplosionReady(snap.angerReady);
+      touchControls.setHeavyReady(snap.stamina >= HEAVY_COST);
+      syncTouchVisibility();
+    },
+    onRunComplete: (summary) => {
+      hud.setVisible(false);
+      touchControls.setVisible(false);
+      if (summary.isFinalWaterslideVictory) menu.showScreen('credits', summary);
+      else menu.showScreen(summary.won ? 'victory' : 'defeat', summary);
+    },
+    onPauseRequested: () => {
+      hud.setVisible(false);
+      touchControls.setVisible(false);
+      menu.showScreen('paused');
+    },
+  });
+
+  menu = new MenuSystem(menuLayer, save, audio, input, {
+    onStartGame: (mode, levelId, weaponId) => {
+      audio.unlock();
+      hud.setVisible(true);
+      engine.startRun(mode, levelId, weaponId);
+      syncTouchVisibility();
+    },
+    onResumeGame: () => {
+      hud.setVisible(true);
+      engine.setPaused(false);
+      syncTouchVisibility();
+    },
+    onShowcaseLevel: (levelId, weaponId) => {
+      const lv = CAMPAIGN_LEVELS.find((l) => l.id === levelId) ?? CAMPAIGN_LEVELS[0];
+      engine.showMenuShowcase(lv, weaponId);
+    },
+  });
+
+  input.onSchemeChange(syncTouchVisibility);
+
+  // Unlock/resume WebAudio on every user gesture so reloads or gamepad-first sessions never stay muted
+  const ensureAudioUnlocked = () => {
+    audio.unlock();
+    if (menu.getScreen() === 'title') {
+      audio.playMusic('menu_theme', true);
+    }
+  };
+  window.addEventListener('pointerdown', ensureAudioUnlocked);
+  window.addEventListener('keydown', ensureAudioUnlocked);
+
+  // Friendly landscape prompt on mobile/tablet portrait
+  let rotateDismissed = false;
+  dismissRotateBtn.addEventListener('click', () => {
+    rotateDismissed = true;
+    rotateOverlay.classList.add('hidden');
+  });
+
+  const checkOrientation = () => {
+    if (rotateDismissed) return;
+    const isPortrait = window.innerHeight > window.innerWidth * 1.05;
+    const smallTouch = input.isTouchDevice() && Math.min(window.innerWidth, window.innerHeight) < 760;
+    rotateOverlay.classList.toggle('hidden', !(isPortrait && smallTouch));
+  };
+  window.addEventListener('resize', checkOrientation);
+  window.addEventListener('orientationchange', checkOrientation);
+  checkOrientation();
+}
+
+bootstrap();

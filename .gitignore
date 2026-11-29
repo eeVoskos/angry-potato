@@ -1,0 +1,19 @@
+# Local credentials (audio generation and Cloudflare tooling)
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+.wrangler/
+.idea/
+.vscode/
+.npmrc
+*.pem
+*.key
+*.p12
+*.log
+# Local art studies, playtest notes and superseded assets
+/art-directions/
+node_modules/
+dist/
+.DS_Store
+__pycache__/

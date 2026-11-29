@@ -1,0 +1,28 @@
+{
+  "name": "angry-potato",
+  "version": "1.0.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "Angry Potato: A Castle Crashers-inspired 2.5D Three.js hack-n-slash arena game",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "test": "node --test tests/*.test.mjs",
+    "preview": "vite preview --host",
+    "deploy": "npm run build && wrangler deploy",
+    "generate-audio": "node --env-file=.env.local scripts/generate-audio.mjs",
+    "generate-fighter-sounds": "node --env-file=.env.local scripts/generate-fighter-sounds.mjs",
+    "generate-stage-music": "python3 scripts/compose-stages.py"
+  },
+  "dependencies": {
+    "@elevenlabs/elevenlabs-js": "^2.79.0",
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.174.0",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "wrangler": "4.169.1"
+  }
+}

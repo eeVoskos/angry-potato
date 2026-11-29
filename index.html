@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#2d1a10" />
+    <title>ANGRY POTATO — Veggie Arena Smash!</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bangers&family=Fredoka:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <div id="canvas-container"></div>
+      <div id="hud-layer"></div>
+      <div id="touch-layer"></div>
+      <div id="menu-layer"></div>
+      <div id="rotate-overlay" class="hidden" aria-hidden="true">
+        <div class="rotate-card">
+          <div class="rotate-icon">📱↻</div>
+          <h2>Rotate to Landscape!</h2>
+          <p>Angry Potato plays best sideways on phones &amp; tablets.</p>
+          <button id="dismiss-rotate-btn" class="arcade-fight">▶ Play Anyway</button>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

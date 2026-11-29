@@ -1,0 +1,34 @@
+Angry Potato — media license
+
+Copyright (c) 2026 Angry Potato contributors
+Source: https://github.com/eeVoskos/angry-potato
+
+The Angry Potato contributors license the following game assets under the
+Creative Commons Attribution 4.0 International license (CC BY 4.0):
+
+  public/art/                 Game artwork
+  public/audio/sfx/           Sound effects and wordless character vocals
+  public/audio/music/stages/  Stage music and boss arrangements
+
+These paths include all subdirectories. In a built copy of the game the
+paths are the same without the leading "public/".
+
+You may share and adapt this material, including for commercial purposes,
+under the terms of CC BY 4.0. Give appropriate credit, provide a link to the
+license, and indicate if changes were made.
+
+Suggested attribution:
+  "Angry Potato" media by Angry Potato contributors
+  https://github.com/eeVoskos/angry-potato
+  Licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+Full license: https://creativecommons.org/licenses/by/4.0/legalcode
+
+Excluded: public/audio/music/menu_theme.mp3, public/audio/music/victory_fanfare.mp3
+and public/audio/music/game_over.mp3. These three ElevenLabs Music cues are
+included in the game and are not part of the CC BY or MIT grants.
+https://elevenlabs.io/music-terms
+
+The software, documentation and source score definitions use the MIT license.
+Third-party software and fonts retain their own licenses; see
+THIRD-PARTY-NOTICES.txt.

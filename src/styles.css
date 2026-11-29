@@ -1,0 +1,278 @@
+:root {
+  --ink: #1e130c;
+  --cream: #fff7e6;
+  --cream-dark: #f2dfb8;
+  --potato: #d9934c;
+  --orange: #ff7b1c;
+  --red: #ff3b30;
+  --gold: #ffbe0b;
+  --green: #70c143;
+  --teal: #00b4d8;
+  --purple: #7b2cbf;
+  --font-display: 'Bangers', 'Impact', 'Trebuchet MS', sans-serif;
+  --font-body: 'Fredoka', 'Nunito', 'Comic Sans MS', system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #23140d;
+  font-family: var(--font-body);
+  color: var(--ink);
+  touch-action: none;
+}
+
+#app {
+  position: relative;
+}
+
+#canvas-container {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+#canvas-container canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+
+#hud-layer,
+#touch-layer,
+#menu-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+#hud-layer {
+  z-index: 10;
+}
+
+#touch-layer {
+  z-index: 15;
+}
+
+#menu-layer {
+  z-index: 20;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ==================== FIGHT OVERLAY ==================== */
+.hud-root { position: absolute; inset: 0; padding: max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left)); }
+.hud-top { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: start; gap: .7vw; }
+.hero-status { display: flex; align-items: center; gap: 2px; }
+.hero-badge { width: clamp(38px,7.6vh,75px); position: relative; }
+.hud-portrait { display: block; width: 100%; filter: drop-shadow(1px 2px #302330); }
+.badge-weapon { position: absolute; width: 64%; left: -12%; bottom: -7%; transform: rotate(-15deg); filter: drop-shadow(1px 2px #302330); }
+.hero-vitals { width: clamp(90px,13vw,176px); position: relative; transform: rotate(-2deg); }
+.icon-meter { display: block; width: 100%; filter: drop-shadow(1px 2px #281c29); overflow: visible; }
+.hud-hp { color: #f57868; }
+.hud-hp.low { color: #ff413b; }
+.hud-anger { width: 70%; color: #ffd260; margin-top: 1px; }
+.hero-reserves { display: flex; align-items: center; gap: 4%; }
+.hud-stamina { width: 26%; color: #89e7d6; }
+.anger-ready-banner { position: absolute; top: 100%; color: #ffde6c; font: 700 clamp(12px,2vh,22px) var(--font-display); paint-order: stroke fill; -webkit-text-stroke: 3px #342735; white-space: nowrap; }
+@keyframes pulseBoom { to { filter: brightness(1.22); } }
+.hud-center { display: grid; justify-items: center; align-items: start; min-width: 0; }
+.progress-pill, .boss-bar-card { color: #fff0b7; font: 700 clamp(12px,2.8vh,26px) var(--font-display); letter-spacing: .035em; filter: drop-shadow(1px 2px #382735); }
+.progress-pill { display: inline-flex; align-items: center; gap: .1em; padding: .08em .9em; background: #293a39dc; clip-path: polygon(0 10%,99% 0,96% 50%,100% 87%,2% 100%,4% 52%); }
+.boss-bar-card { min-width: min(27vw,280px); text-align: center; }
+.boss-bar-name { paint-order: stroke fill; -webkit-text-stroke: 3px #362335; }
+.boss-bar-name::before { content: '♛ '; color: #ffd265; }
+.boss-bar-sub { display: none; }
+.boss-bar-track { height: clamp(9px,1.6vh,15px); border: 2px solid #322331; background: #453744; transform: skewX(-13deg); box-shadow: 0 0 0 1px #ffe7a4; overflow: hidden; }
+.boss-bar-fill { height: 100%; background: #ef7459; transition: width .12s ease; }
+.hud-right { display: flex; align-items: center; gap: 6px; }
+.combo-badge, .hud-banner-title, .pause-icon-btn { color: #ffda76; font: 700 clamp(19px,3.5vh,36px) var(--font-display); paint-order: stroke fill; -webkit-text-stroke: .14em #382535; text-shadow: 1px 2px #382535; }
+.combo-badge { transform: rotate(-7deg); }
+.pause-icon-btn { pointer-events: auto; width: 44px; height: 44px; color: #fff2c7; border: 0; background: transparent; cursor: pointer; }
+.hud-banner { text-align: center; margin-top: 2vh; }
+.hud-banner-title { font-size: clamp(22px,5vh,48px); transform: rotate(-3deg); }
+.hud-banner-sub { color: #fff1cc; font: 700 clamp(11px,1.8vh,17px) var(--font-body); text-shadow: 0 1px 3px #241c26,1px 1px #241c26; }
+@media (max-width: 520px) { .trail-location, .combo-badge { font-size: .78rem; } .hud-right { gap: 1px; } }
+
+/* ==================== LANDSCAPE TOUCH CONTROLS ==================== */
+
+.touch-root {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.touch-stick-zone {
+  pointer-events: auto;
+  position: absolute;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: 148px;
+  height: 148px;
+  border-radius: 50%;
+  background: rgba(30, 19, 12, 0.28);
+  border: 4px solid rgba(255, 247, 230, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.touch-stick-knob {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffbe0b 0%, #ff7b1c 100%);
+  border: 4px solid var(--ink);
+  box-shadow: 0 4px 0 var(--ink);
+  transform: translate(0px, 0px);
+}
+
+.touch-actions {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: 240px;
+  height: 195px;
+  pointer-events: none;
+}
+
+.touch-btn {
+  pointer-events: auto;
+  position: absolute;
+  border-radius: 50%;
+  border: 4px solid var(--ink);
+  box-shadow: 0 5px 0 var(--ink);
+  font-family: var(--font-display);
+  letter-spacing: 0.8px;
+  color: #fffdf8;
+  text-shadow: 2px 2px 0 var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.touch-btn:active,
+.touch-btn.pressed {
+  transform: translateY(3px) scale(0.95);
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+.touch-btn.light {
+  right: 78px;
+  bottom: 58px;
+  width: 78px;
+  height: 78px;
+  font-size: 1.05rem;
+  background: linear-gradient(180deg, #ff9f1c 0%, #e85d04 100%);
+}
+
+.touch-btn.heavy {
+  right: 2px;
+  bottom: 92px;
+  width: 72px;
+  height: 72px;
+  font-size: 1rem;
+  background: linear-gradient(180deg, #ff595e 0%, #c1121f 100%);
+}
+
+.touch-btn.jump {
+  right: 14px;
+  bottom: 8px;
+  width: 72px;
+  height: 72px;
+  font-size: 1.05rem;
+  background: linear-gradient(180deg, #8ac926 0%, #38b000 100%);
+}
+
+.touch-btn.shield {
+  right: 102px;
+  bottom: 0;
+  width: 62px;
+  height: 62px;
+  font-size: 0.85rem;
+  background: linear-gradient(180deg, #48cae4 0%, #0077b6 100%);
+}
+
+.touch-btn.explode {
+  right: 162px;
+  bottom: 96px;
+  width: 78px;
+  height: 78px;
+  font-size: 0.92rem;
+  background: linear-gradient(180deg, #ffbe0b 0%, #ff002b 100%);
+  opacity: 0.32;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.touch-btn.explode.ready {
+  opacity: 1;
+  animation: pulseBoom 0.55s ease-in-out infinite alternate;
+}
+
+.touch-btn svg { width: 58%; max-height: 58%; fill: #ffedbd; stroke: #3b2a38; stroke-width: 1.5px; }
+.touch-actions .touch-btn { border: 2px solid #ffebbeae; background: #302735a6; box-shadow: 1px 2px #32263299; }
+.touch-actions .touch-btn.pressed, .touch-actions .explode.ready { background: #bb693b; }
+.touch-actions .heavy:disabled { opacity: .4; }
+.touch-stick-knob { background: #6d534bba; border-color: #ffedbdc0; box-shadow: 1px 2px #30273566; }
+
+/* ==================== ROTATE HINT ==================== */
+
+#rotate-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: rgba(30, 19, 12, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.rotate-card {
+  background: var(--cream);
+  border: 4px solid var(--ink);
+  border-radius: 24px;
+  padding: 24px;
+  max-width: 340px;
+  text-align: center;
+  box-shadow: 0 7px 0 var(--ink);
+}
+
+.rotate-icon {
+  font-size: 3rem;
+  margin-bottom: 8px;
+}
+
+/* ==================== RESPONSIVE LANDSCAPE MOBILE / TABLET ==================== */
+
+@media (max-height: 500px) {
+  .touch-stick-zone {
+    width: 126px;
+    height: 126px;
+  }
+  .touch-stick-knob {
+    width: 52px;
+    height: 52px;
+  }
+  .touch-actions {
+    transform: scale(0.88);
+    transform-origin: bottom right;
+  }
+}
