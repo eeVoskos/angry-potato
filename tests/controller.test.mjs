@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { InputManager } from '../src/input/inputManager.ts';
-import { alternateButtons, resolvedBindings } from '../src/input/gamepadLayout.ts';
+import { PartyInput } from '../src/meat/partyInput.ts';
+import { alternateButtons, gamepadMenuKey, resolvedBindings } from '../src/input/gamepadLayout.ts';
 import { SaveManager } from '../src/storage/saveManager.ts';
 
 function temporaryGlobal(t, name, value) {
@@ -41,6 +42,105 @@ test('overlapping horizontal keys turn immediately and key repeat does not steal
   assert.equal(key('keyup', 'KeyD').moveX, 0);
 });
 
+test('legacy hands keyboard events to PartyInput without consuming them or replaying keys on return', t => {
+  const gp = pad('standard', 17);
+  const legacy = manager(t, [gp]); // Its keydown listener runs first.
+  const idle = legacy.pollFrame(.016, false);
+  const key = (type, code, repeat = false) => {
+    const event = Object.assign(new Event(type, { cancelable: true }), { code, repeat });
+    window.dispatchEvent(event);
+    return event;
+  };
+  key('keydown', 'KeyD');
+  key('keydown', 'KeyL');
+  key('keydown', 'KeyJ');
+  const events = [];
+  legacy.onMenuEvent(ev => events.push(ev.type));
+  legacy.setGameplayInputEnabled(false);
+  assert.equal(key('keydown', 'PageDown').defaultPrevented, false);
+
+  const party = new PartyInput();
+  t.after(() => party.dispose());
+  gp.buttons[9].pressed = true;
+  party.poll(true);
+  assert.equal(party.keyboardSlot, undefined);
+  key('keydown', 'Enter');
+  party.poll(true);
+  assert.equal(party.keyboardSlot, 2);
+  key('keydown', 'ArrowLeft');
+  assert.equal(party.poll(false).inputs[party.keyboardSlot].x, -1);
+  assert.deepEqual(legacy.pollFrame(.016, false), idle);
+  assert.deepEqual(legacy.pollFrame(.016, true), idle);
+  assert.deepEqual(events, []);
+
+  party.dispose();
+  assert.equal(party.keyboardSlot, undefined);
+  legacy.setGameplayInputEnabled(true);
+  key('keydown', 'Enter', true);
+  key('keydown', 'ArrowLeft', true);
+  assert.deepEqual(legacy.pollFrame(.016, false), idle);
+  assert.deepEqual(events, []);
+  key('keyup', 'Enter');
+  key('keydown', 'Enter');
+  legacy.setGameplayInputEnabled(true); // Repeated calls must preserve fresh edges.
+  assert.deepEqual(events, ['confirm']);
+  assert.equal(legacy.pollFrame(.016, false).explosionPressed, true);
+});
+
+test('legacy restores against current pad and touch state even if no controller was polled during the handoff', t => {
+  const first = pad('standard', 17), second = pad('standard', 17, 1);
+  const pads = [];
+  const legacy = manager(t, pads);
+  legacy.setGamepadConfig('auto', { xbox: { block: 102 } });
+  const idle = legacy.pollFrame(.016, false);
+  const events = [];
+  legacy.onMenuEvent(ev => events.push(ev.type));
+  legacy.setGameplayInputEnabled(false);
+  pads.push(first, second);
+  first.axes[0] = -1;
+  first.buttons[0].pressed = first.buttons[5].pressed = first.buttons[9].pressed = true;
+  second.buttons[1].pressed = second.buttons[15].pressed = true;
+  Object.assign(legacy.touch, { moveX: 1, jumpPressed: true, blockHeld: true });
+  second.axes[2] = 1;
+  legacy.setGameplayInputEnabled(true);
+  assert.deepEqual(legacy.pollFrame(.016, true), idle);
+  assert.deepEqual(legacy.pollFrame(.016, false), idle);
+  first.buttons[2].pressed = true;
+  assert.equal(legacy.pollFrame(.016, false).lightAttackPressed, true);
+  first.connected = false; // The second pad also held its buttons before restoration.
+  assert.deepEqual(legacy.pollFrame(.32, true), idle);
+  assert.deepEqual(legacy.pollFrame(.016, false), idle);
+  assert.deepEqual(events, []);
+  second.buttons[1].pressed = second.buttons[15].pressed = false;
+  legacy.pollFrame(.016, true);
+  second.buttons[1].pressed = true;
+  legacy.pollFrame(.016, true);
+  assert.deepEqual(events, ['back']);
+});
+
+test('a secondary stick and held button cannot claim the level map after the workshop', t => {
+  const lead = pad('standard', 17), partner = pad('standard', 17, 2);
+  const input = manager(t, [lead, partner]);
+  const events = [];
+  input.onMenuEvent(ev => events.push(ev.type));
+  const poll = () => input.pollFrame(.016, 'level-select');
+  input.setGameplayInputEnabled(false);
+  partner.axes[1] = -1;
+  partner.buttons[0].pressed = true;
+  lead.buttons[1].pressed = true; // Back to the level map
+  input.setGameplayInputEnabled(true);
+  poll();
+  lead.buttons[1].pressed = false;
+  poll();
+  lead.buttons[14].pressed = true;
+  poll();
+  lead.buttons[14].pressed = false;
+  poll();
+  lead.buttons[0].pressed = true;
+  poll();
+  assert.deepEqual(events, ['left', 'confirm']);
+});
+
 for (const [profile, mapping, count, south, east, west, north, lb] of [
   ['xbox', 'standard', 17, 0, 1, 2, 3, 4],
   ['8bitdo_raw', '', 16, 1, 0, 4, 3, 6],
@@ -60,8 +160,12 @@ for (const [profile, mapping, count, south, east, west, north, lb] of [
       return result;
     };
     assert.equal(input.getGamepadProfile(), profile);
-    for (const [index, action] of [[south,'jumpPressed'], [east,'heavyAttackPressed'], [west,'lightAttackPressed'], [north,'explosionPressed']]) {
-      assert.equal(frame(index, false)[action], true);
+    const faceActions = profile === '8bitdo_raw'
+      ? [[0, 'jumpPressed'], [1, 'heavyAttackPressed'], [3, 'lightAttackPressed'], [4, 'explosionPressed']]
+      : [[south, 'jumpPressed'], [east, 'heavyAttackPressed'], [west, 'lightAttackPressed'], [north, 'explosionPressed']];
+    for (const [index, action] of faceActions) {
+      const result = frame(index, false);
+      for (const [, other] of faceActions) assert.equal(result[other], action === other);
     }
     assert.equal(frame(lb + 1, false).blockHeld, true);
     assert.equal(frame(lb, false).dodgePressed, true);
@@ -77,8 +181,47 @@ for (const [profile, mapping, count, south, east, west, north, lb] of [
     frame(lb + 1, true);
     assert.equal(captured, lb + 1);
     assert.equal(events.length, 4);
+
+    input.setGamepadConfig('auto', {});
+    frame(south, 'weapon-select');
+    frame(east, 'weapon-select');
+    input.setGamepadConfig('auto', {}, { [gamepadMenuKey(gp)]: true });
+    frame(east, true);
+    frame(south, true);
+    frame(east, 'weapon-select');
+    frame(south, 'weapon-select'); // Jump on the old Confirm button must not override Back.
+    assert.deepEqual(events.slice(4), ['confirm', 'back', 'confirm', 'back', 'confirm', 'back']);
+    for (const [index, action] of faceActions) assert.equal(frame(index, false)[action], true);
   });
 }
+
+test('menu swaps follow the controller model across reconnects and leave another model on the same layout alone', t => {
+  const pro = Object.assign(pad('standard', 17), { id: '8BitDo Pro 3' });
+  const ultimate = Object.assign(pad('standard', 17, 1), { id: '8BitDo Ultimate 3C+' });
+  let stored = null;
+  temporaryGlobal(t, 'localStorage', { getItem: () => stored, setItem: (_, value) => { stored = value; } });
+  const save = new SaveManager();
+  assert.deepEqual(save.getData().gamepadMenuSwaps, {});
+  save.setGamepadMenuSwap(gamepadMenuKey(ultimate), true);
+  save.resetProgress();
+  const restored = new SaveManager();
+  const swaps = restored.getData().gamepadMenuSwaps;
+  const pads = [pro, null, { ...ultimate, index: 2 }];
+  const input = manager(t, pads);
+  input.setGamepadConfig('auto', {}, swaps);
+  assert.deepEqual(input.menuControllers().map(pad => pad.name), [pro.id, ultimate.id]);
+  const events = [];
+  input.onMenuEvent(event => events.push(event.type));
+  for (const [controller, button] of [[pads[2], 1], [pro, 0], [pads[2], 0], [pro, 1]]) {
+    controller.buttons[button].pressed = true;
+    input.pollFrame(.016, true);
+    controller.buttons[button].pressed = false;
+    input.pollFrame(.016, true);
+  }
+  assert.deepEqual(events, ['confirm', 'confirm', 'back', 'back']);
+  restored.resetKeys();
+  assert.deepEqual(new SaveManager().getData().gamepadMenuSwaps, {});
+});
 
 test('a raw shadow cannot double-fire alongside its standard device; raw reconnect picks the right layout', t => {
   const shadow = pad('', 16), standard = pad('standard', 17, 1);
@@ -102,11 +245,20 @@ test('a manual raw preset can select its matching descriptor, and Auto returns t
   const input = manager(t, [raw, standard]);
   input.setGamepadConfig('8bitdo_raw', {});
   assert.equal(input.getConnectedGamepadDetails().mapping, 'raw');
-  raw.buttons[4].pressed = true;
+  raw.buttons[3].pressed = true;
   assert.equal(input.pollFrame(.016, false).lightAttackPressed, true);
   input.setGamepadConfig('auto', {});
   assert.equal(input.getConnectedGamepadDetails().mapping, 'standard');
   assert.equal(input.pollFrame(.016, false).lightAttackPressed, false);
+});
+
+test('a manual raw preset falls back to standard indices when only a standard controller is present', t => {
+  const gp = pad('standard', 17);
+  const input = manager(t, [gp]);
+  input.setGamepadConfig('8bitdo_raw', {});
+  gp.buttons[2].pressed = true;
+  assert.equal(input.getGamepadProfile(), 'xbox');
+  assert.equal(input.pollFrame(.016, false).lightAttackPressed, true);
 });
 
 test('workshop Yes selects once, even alongside a browse edge or repeat', t => {
@@ -146,10 +298,10 @@ test('old stock controls auto-detect; custom keys migrate, swap without collisio
   const save = new SaveManager();
   assert.deepEqual(resolvedBindings('8bitdo_raw', save.getData().gamepadOverrides), original.gamepadBindings);
   save.resetKeys();
-  save.setGamepadBinding('8bitdo_raw', 'heavy', 1);
+  save.setGamepadBinding('8bitdo_raw', 'heavy', 0);
   const binds = resolvedBindings('8bitdo_raw', new SaveManager().getData().gamepadOverrides);
-  assert.equal(binds.heavy, 1);
-  assert.equal(binds.jump, 0);
+  assert.equal(binds.heavy, 0);
+  assert.equal(binds.jump, 1);
   save.setGamepadBinding('8bitdo_raw', 'light', 9);
   const overrides = save.getData().gamepadOverrides;
   assert.equal(alternateButtons('8bitdo_raw', resolvedBindings('8bitdo_raw', overrides), overrides).explosion, undefined);
@@ -161,4 +313,19 @@ test('old stock controls auto-detect; custom keys migrate, swap without collisio
   for (const key of ['highestUnlockedLevel', 'completedLevels', 'selectedControl', 'endlessBestKills', 'volumes']) {
     assert.deepEqual(data[key], original[key]);
   }
+});
+
+test('switching raw defaults preserves explicit old remaps without two actions sharing a button', t => {
+  let stored = JSON.stringify({ gamepadOverrides: { '8bitdo_raw': { light: 0, heavy: 4 } } });
+  temporaryGlobal(t, 'localStorage', { getItem: () => stored, setItem: (_, value) => { stored = value; } });
+  const save = new SaveManager();
+  const binds = resolvedBindings('8bitdo_raw', save.getData().gamepadOverrides);
+  assert.equal(binds.light, 0);
+  assert.equal(binds.heavy, 4);
+  assert.equal(new Set(Object.values(binds)).size, Object.keys(binds).length);
+  save.setGamepadBinding('8bitdo_raw', 'light', binds.jump);
+  const updated = resolvedBindings('8bitdo_raw', new SaveManager().getData().gamepadOverrides);
+  assert.equal(updated.jump, 0);
+  assert.equal(updated.light, binds.jump);
+  assert.equal(updated.explosion, binds.explosion);
 });

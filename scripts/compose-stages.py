@@ -1,4 +1,4 @@
-"""Build the original, phase-matched stage arrangements (macOS, clang++, ffmpeg).
+"""Build the original stage arrangements or the Poolside opening film (macOS, clang++, ffmpeg).
 
 Each line of melody is one bar in scale degrees: 0 is the tonic, '-' holds
 the previous note, '.' is a rest. Both mixes share the same phrases and clock.
@@ -6,6 +6,7 @@ the previous note, '.' is a rest. Both mixes share the same phrases and clock.
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import array
 import math
 import subprocess
 
@@ -32,9 +33,40 @@ class Tune:
 
 
 TUNES = {
-    "garden": Tune(124, 67, "major", "skip", (71, 45, 24, 32), (0, 3, 4, 0, 5, 1, 4, 0),
-        "0 2 4 - . 4 5 4 | 3 - 5 3 1 - . 3 | 4 6 8 - 7 6 4 . | 2 - 1 2 0 - - . | "
-        "5 . 7 9 - 7 5 . | 8 - 5 3 1 . 3 5 | 6 4 . 8 6 - 4 1 | 2 1 0 . 4 2 0 -"),
+    # Follow the napkin from a diner piano to the last charcoal fanfare.
+    "greasy-griddle-diner": Tune(128, 63, "mix", "swing", (0, 66, 26, 32), (0, 3, 0, 4, 5, 3, 4, 0),
+        "0 . 2 1 4 . 6 5 | 3 5 . 7 - 5 3 . | 2 0 . 2 4 6 - . | 4 . 6 8 6 . 4 1 | "
+        "5 - 7 8 . 9 7 . | 8 5 . 3 - 5 . 7 | 4 . 6 8 9 - 6 1 | 2 1 4 . 2 - 0 ."),
+    "drive-thru-burger-pit": Tune(146, 64, "major", "surf", (28, 62, 27, 36), (0, 0, 5, 4, 3, 1, 4, 0),
+        "0 0 . 2 4 - 2 . | 1 4 . 5 4 2 1 . | 5 7 5 . 2 5 7 . | 6 - 4 1 . 4 6 . | "
+        "7 5 . 8 7 5 3 . | 8 6 4 - 1 . 4 6 | 4 6 8 6 . 4 2 1 | 0 . 2 1 4 2 0 -"),
+    "bubbling-stew-cellar": Tune(106, 60, "dorian", "waltz", (70, 12, 45, 58), (0, 2, 5, 4, 3, 6, 4, 0),
+        "0 . 2 1 4 - | 2 4 . 6 - 4 | 5 . 3 2 0 . | 1 - 4 . 6 . | "
+        "7 - 5 3 . 5 | 6 8 . 6 3 . | 4 . 6 8 4 1 | 2 1 0 - - ."),
+    "smokehouse-express": Tune(140, 67, "mix", "backbeat", (22, 105, 25, 33), (0, 3, 0, 4, 6, 3, 4, 0),
+        "0 . 0 2 1 . 4 4 | 3 . 5 7 5 3 5 . | 4 2 0 . 2 0 . 4 | 6 4 . 6 8 - . 6 | "
+        "6 8 9 . 8 6 3 . | 5 3 5 7 . 8 7 5 | 8 . 6 4 1 4 6 . | 0 2 1 4 - 2 0 ."),
+    "freezer-loading-dock": Tune(116, 69, "minor", "grove", (10, 68, 11, 43), (0, 5, 3, 4, 6, 2, 4, 0),
+        "0 - . 4 2 - 1 . | 5 . 7 5 3 . 0 . | 3 5 . 7 - 5 2 . | 1 - . 6 4 . 1 . | "
+        "6 8 - . 6 3 . 6 | 9 . 6 4 2 - . 4 | 4 6 8 . 6 4 1 . | 0 . 2 1 4 - 0 -"),
+    "charcoal-volcano-steakhouse": Tune(134, 64, "harmonic", "forge", (60, 48, 30, 34), (0, 5, 3, 4, 0, 6, 4, 0),
+        "0 - 2 1 4 - . 0 | 5 . 3 5 7 . 5 3 | 3 0 . 3 5 7 - 5 | 4 - 6 8 6 . 4 1 | "
+        "7 7 . 9 8 4 - 2 | 6 . 8 10 - 8 6 3 | 4 6 8 - 11 8 6 4 | 7 - 4 2 1 - 0 -"),
+    # Clean surf guitar plays Mama's 0-2-1-4 call, leaving holes for the
+    # bongos. Steel pans take the bridge over clipped guitar and slap bass.
+    "poolside-bbq-ambush": Tune(126, 64, "mix", "cookout", (27, 114, 28, 36), (0, 6, 3, 0, 3, 1, 4, 0),
+        "0 2 1 4 - . 6 5 | 6 . 3 1 - 3 . 5 | 7 5 3 . 5 7 8 . | 4 - 2 . 1 0 - . | "
+        ". 3 5 4 7 - 5 . | 8 . 5 3 . 5 8 9 | 8 6 . 4 6 - 4 1 | 0 . 2 1 4 . 2 0"),
+    # Mama's 0-2-1-4 rescue motif bounces in short brass bursts, answered
+    # by the bass. Keep the longer held notes for the barrel-rolling bridge.
+    "sausage-alley": Tune(138, 65, "dorian", "market", (57, 65, 17, 36), (0, 0, 3, 0, 5, 3, 4, 0),
+        "0 2 1 4 - . . . | 0 2 1 4 . 6 4 . | 5 . 5 7 - 5 . . | 4 . 2 1 0 - . . | "
+        "7 - . 6 5 - 3 . | 5 - . 3 2 - 0 . | 4 4 . 6 4 . 2 1 | 0 2 1 4 2 1 0 ."),
+    # One short horn call (up, up, hold) over a pair of rowing strokes.
+    # Leave a gap after it so the string answer has somewhere to land.
+    "garden": Tune(119, 62, "dorian", "rowing", (60, 45, 46, 32), (0, 0, 3, 0, 5, 3, 4, 0),
+        "0 . 2 . 4 - - . | 0 . 2 . 4 - 5 . | 3 . 5 . 7 - 5 . | 4 . 2 . 0 - - . | "
+        "5 - 4 2 3 . 5 . | 7 - 5 3 2 . 0 . | 4 4 . 6 7 . 6 . | 4 . 2 . 0 - - ."),
     "pantry": Tune(108, 65, "mix", "swing", (21, 11, 0, 32), (0, 5, 1, 4, 3, 1, 4, 0),
         ". 2 4 6 - 4 2 . | 5 - . 2 0 2 5 . | 1 3 . 5 6 - 5 3 | 4 - 1 . 6 4 - . | "
         "7 - 5 . 3 5 7 8 | 8 . 5 3 - 1 . 3 | 6 8 6 4 . 1 4 . | 2 - 4 2 0 - . ."),
@@ -81,7 +113,15 @@ class Battle:
 
 
 BATTLES = {
-    "garden":     Battle("dorian",   56, 45, 60, (0, 3, 6), 38),  # plucked strings and hunting horns
+    "greasy-griddle-diner": Battle("dorian", 66, 0, 57, (0, 3, 5, 7), 40),
+    "drive-thru-burger-pit": Battle("minor", 29, 28, 62, (0, 2, 5, 6), 38),
+    "bubbling-stew-cellar": Battle("harmonic", 43, 12, 58, (0, 2, 4), 41),
+    "smokehouse-express": Battle("dorian", 56, 105, 61, (0, 3, 4, 6), 38),
+    "freezer-loading-dock": Battle("harmonic", 68, 10, 48, (0, 3, 6), 43),
+    "charcoal-volcano-steakhouse": Battle("harmonic", 61, 30, 60, (0, 1, 4, 7), 47),
+    "poolside-bbq-ambush": Battle("dorian", 57, 28, 56, (0, 3, 4, 7), 38),  # Colonel's trombone, muted guitar and trumpet
+    "sausage-alley": Battle("dorian", 61, 17, 57, (0, 3, 6, 7), 38),
+    "garden":     Battle("dorian",   56, 45, 60, (0, 4, 5), 41),
     "pantry":     Battle("harmonic", 21, 24, 57, (0, 3, 5), 40),  # swinging guitar and trombone
     "cellar":     Battle("harmonic", 41, 42, 60, (0, 4),    41),  # bowed cellos in three
     "meadow":     Battle("dorian",   40, 45, 56, (0, 3),    50),  # fiddle jig in two
@@ -163,7 +203,7 @@ def score(tune, battle=None):
         return tune.tonic + 12 * (octave + degree // 7) + scale[degree % 7]
 
     def swung(step):
-        return step + (.31 if tune.groove in ("swing", "skip") and step % 2 else 0)
+        return step + (.31 if tune.groove in ("swing", "skip", "market") and step % 2 else 0)
 
     instruments = tune.instruments
     pan = (59, 86, 40, 64)
@@ -198,6 +238,33 @@ def score(tune, battle=None):
 
         if battle:
             battle_bar(battle, bar, steps, chord, pitch, swung, note)
+            if tune.groove == "cookout" and bar % 4 in (1, 3):
+                # Colonel's snare drag leads into the last backbeat.
+                for tick, velocity in [(5.5, 52), (5.75, 67), (7.5, 83)]:
+                    note(9, 38, at + tick, .15, velocity)
+            if tune.groove == "rowing":
+                for i in (0, 4, 5.5):
+                    note(9, 45, at + i, .25, 91 if i == 0 else 72)
+            continue
+
+        if tune.groove == "rowing":
+            for i in (0, 4):
+                note(3, pitch(chord, -2), at + i, 1.25, 82)
+                note(9, 41, at + i, .4, 91)
+                note(9, 37, at + i + 2.5, .18, 59)
+            for i, interval in [(1, 4), (3, 0), (6, 4), (7, 2)]:
+                note(2, pitch(chord + interval, -1), at + i, .66, 73)
+            continue
+
+        if tune.groove == "market":
+            for i, interval in [(0, 0), (2.5, 4), (4, 0), (5.5, 4), (6.5, 5), (7, 6)]:
+                note(3, pitch(chord + interval, -2), at + i, .55, 85)
+            for i in (1.25, 3.25, 5.25, 7.25):
+                for interval in (0, 2, 6):
+                    note(2, pitch(chord + interval, -1), at + i, .22, 64)
+                note(9, 42, at + i, .22, 65)
+            for i, drum in [(0, 36), (2, 38), (3.5, 36), (4.5, 36), (6, 38)]:
+                note(9, drum, at + i, .32, 87)
             continue
 
         # Each groove has a different bass gait and chord placement as well
@@ -208,6 +275,7 @@ def score(tune, battle=None):
             "grove": ([0, 3, 6], [2, 5]), "backbeat": ([0, 3, 4, 7], [1, 3, 6]),
             "bossa": ([0, 3, 4, 6], [0, 3, 5]), "forge": ([0, 1, 4, 5], [0, 4, 6]),
             "march": ([0, 4], [2, 5, 6]), "surf": ([0, 2, 3, 4, 6], [1, 3, 5, 7]),
+            "cookout": ([0, 3, 4, 6, 7], [1, 3, 6]),
         }[tune.groove]
         for j, i in enumerate(bass_steps):
             bass = chord + (0, 4, 2, 4, 6)[j]
@@ -222,6 +290,8 @@ def score(tune, battle=None):
 
         for i in range(steps):
             pulse = at + swung(i)
+            if tune.groove == "cookout" and i in (1, 4, 7):
+                note(9, 60 if i == 7 else 61, pulse, .25, 72 if i == 7 else 58)
             if i % 2 == 0:
                 shaker = 69 if tune.groove in ("jig", "bossa", "grove") else 42
                 note(9, shaker, pulse, .22, 56)
@@ -236,38 +306,92 @@ def score(tune, battle=None):
     return loop_frames, "".join("%d %d %d %d\n" % e for e in ordered)
 
 
+def poolside_film():
+    """One pass, timed to the pictures in seconds rather than the stage's bar clock."""
+    events = []
+    # GM program, pan, level: clarinet, pizzicato strings, cello, tremolo strings, timpani.
+    for ch, (program, pan, level) in enumerate([(71, 69, 86), (45, 41, 95), (42, 57, 98),
+                                                (44, 82, 74), (47, 64, 84)]):
+        events.extend([(0, 192 + ch, program, 0), (0, 176 + ch, 10, pan),
+                       (0, 176 + ch, 7, level), (0, 176 + ch, 91, 14)])
+
+    def line(ch, notes):
+        for start, key, length, velocity in notes:
+            events.append((round(start * RATE), 144 + ch, key, velocity))
+            events.append((round((start + length) * RATE), 128 + ch, key, 0))
+
+    # Mama's E–G–F#–B call at the table; the cello slips a semitone above
+    # its pedal, then drops away to Bb as Steak's shadow takes the frame.
+    line(0, [(.06, 76, .25, 72), (.36, 79, .23, 63), (.64, 78, .20, 70), (.91, 71, .36, 65)])
+    line(1, [(.04, 52, .28, 66), (.54, 59, .23, 65), (1.03, 64, .18, 55)])
+    line(2, [(1.19, 40, .56, 86), (1.83, 41, .23, 77), (2.09, 34, .68, 89),
+             (2.85, 41, .13, 83), (3.03, 40, .16, 91)])
+    line(3, [(1.27, 59, 1.35, 57), (2.18, 65, .48, 61), (2.76, 64, .40, 82),
+             (2.76, 70, .40, 67)])
+    line(4, [(1.20, 40, .30, 71), (2.10, 34, .32, 77), (3.03, 40, .11, 74)])
+
+    # Cut to room tone for Mama's cry. A scrap flutters down, answered by
+    # pizzicato running feet. Leave the dominant hanging for the E stage tune.
+    line(0, [(4.70, 83, .17, 67), (4.96, 81, .13, 62), (5.19, 78, .29, 66),
+             (5.67, 76, .20, 71), (5.97, 79, .18, 73), (6.22, 78, .18, 76),
+             (6.48, 83, .32, 78), (7.02, 78, .49, 71)])
+    line(1, [(5.15, 52, .17, 76), (5.48, 59, .13, 70), (5.69, 55, .16, 77),
+             (5.98, 59, .16, 73), (6.23, 54, .13, 77), (6.48, 59, .17, 79),
+             (6.74, 66, .11, 66), (6.87, 68, .11, 70), (7.02, 71, .21, 83)])
+    line(2, [(5.15, 40, .37, 74), (5.69, 43, .40, 73), (6.23, 42, .42, 77),
+             (6.75, 47, .16, 71), (7.02, 35, .55, 85)])
+    line(3, [(6.48, 64, .27, 63), (6.77, 66, .19, 68), (7.02, 69, .50, 73)])
+    ordered = sorted(events, key=lambda e: (e[0], 128 <= e[1] < 160, e[1]))
+    return 8 * RATE, "".join("%d %d %d %d\n" % e for e in ordered)
+
+
+def render_mp3(renderer, work, path, frames, events, *, loop, target_rms, title):
+    length = frames * (2 if loop else 1)
+    audio = subprocess.run([str(renderer), str(length)], input=events.encode(), stdout=subprocess.PIPE, check=True).stdout
+    assert len(audio) == length * 8
+    raw = audio[-frames * 8:]  # The second pass carries the tails across a loop boundary.
+    samples = array.array("f")
+    samples.frombytes(raw)
+    rms = math.sqrt(sum(x * x for x in samples) / len(samples))
+    assert .003 < rms < 1, (path, rms)
+    gain = target_rms / rms
+    dest = work / "score.mp3"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-",
+                    "-af", f"volume={gain},alimiter=limit=0.92:level=0:latency=1", "-c:a", "libmp3lame", "-b:a", "128k",
+                    "-metadata", f"title={title}", str(dest)], input=raw, check=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(dest.read_bytes())
+    print(f"{path.parent.name}/{path.stem}: {frames / RATE:.1f}s", flush=True)
+
+
 def main():
     import argparse
-    import array
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stage", choices=TUNES, help="render just this stage")
     parser.add_argument("--boss-only", action="store_true", help="leave the traversal recordings untouched")
+    parser.add_argument("--film-only", action="store_true", help="render only the Poolside opening sting")
     args = parser.parse_args()
+    if args.film_only and (args.stage or args.boss_only):
+        parser.error("--film-only is a separate one-shot score")
     output = ROOT / "public/audio/music/stages"
     with TemporaryDirectory() as temp:
         work = Path(temp)
         renderer = work / "render"
         subprocess.run(["clang++", "-O2", "-std=c++17", str(ROOT / "scripts/render-score.cpp"),
                         "-framework", "AudioToolbox", "-framework", "AudioUnit", "-o", str(renderer)], check=True)
+        if args.film_only:
+            render_mp3(renderer, work, output / "poolside-bbq-ambush/intro.mp3", *poolside_film(),
+                       loop=False, target_rms=.105, title="Poolside Kidnap")
+            return
         for name, tune in TUNES.items():
+            if args.stage and args.stage != name:
+                continue
             folder = output / name
-            folder.mkdir(parents=True, exist_ok=True)
             for intense in ((True,) if args.boss_only else (False, True)):
                 part = "boss" if intense else "trail"
                 frames, events = score(tune, BATTLES[name] if intense else None)
-                audio = subprocess.run([str(renderer), str(2 * frames)], input=events.encode(), stdout=subprocess.PIPE, check=True).stdout
-                raw = audio[frames * 8:]
-                assert len(raw) == frames * 8
-                samples = array.array("f")
-                samples.frombytes(raw)
-                rms = math.sqrt(sum(x * x for x in samples) / len(samples))
-                assert .003 < rms < 1, (name, part, rms)
-                gain = (.15 if intense else .125) / rms
-                dest = work / "loop.mp3"
-                subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-",
-                                "-af", f"volume={gain},alimiter=limit=0.92:level=0:latency=1", "-c:a", "libmp3lame", "-b:a", "128k",
-                                "-metadata", f"title={name.title()} – {part.title()}", str(dest)], input=raw, check=True)
-                (folder / f"{part}.mp3").write_bytes(dest.read_bytes())
-                print(f"{name}/{part}: {frames / RATE:.1f}s", flush=True)
+                render_mp3(renderer, work, folder / f"{part}.mp3", frames, events, loop=True,
+                           target_rms=.15 if intense else .125, title=f"{name.title()} – {part.title()}")
 
 
 if __name__ == "__main__":

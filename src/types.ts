@@ -1,3 +1,5 @@
+import type { Loadout } from './data/heroes';
+import type { Language } from './i18n/index';
 export type GameMode = 'campaign' | 'endless';
 
 export type WeaponId = 'sword' | 'bat' | 'axe' | 'mace' | 'hammer';
@@ -47,6 +49,9 @@ export type GamepadOverrides = Partial<Record<GamepadProfile, Partial<GamepadBin
 
 export type ScreenId =
   | 'title'
+  | 'exit-confirm'
+  | 'story-map'
+  | 'story-brawl'
   | 'credits'
   | 'level-select'
   | 'weapon-select'
@@ -110,7 +115,6 @@ export interface LevelDef {
   subtitle: string;
   theme: ArenaTheme;
   enemyKind: VeggieKind;
-  mixKinds?: VeggieKind[]; // Reinforcements after the introductory encounter.
   killTarget: number; // Total regular enemies distributed along the campaign route.
   maxConcurrent: number;
   spawnInterval: number;
@@ -125,13 +129,16 @@ export interface LevelDef {
 }
 
 export interface SaveData {
+  language: Language;
   highestUnlockedLevel: number; // 1..10
   completedLevels: number[];
+  completedStoryStages: string[]; // Authored stage IDs; Waterpark keeps its original numeric records.
   unlockedWeapons: WeaponId[];
   selectedWeapon: WeaponId;
   selectedControl: ControlScheme;
   gamepadPreset: GamepadLayoutPreset;
   gamepadOverrides: GamepadOverrides;
+  gamepadMenuSwaps: GamepadMenuSwaps;
   kidModeUnlockAll: boolean;
   endlessBestKills: number;
   endlessBestWave: number;
@@ -141,6 +148,8 @@ export interface SaveData {
     sfx: number;
   };
 }
+
+export type GamepadMenuSwaps = Partial<Record<string, true>>;
 
 export interface InputState {
   moveX: number; // -1..1
@@ -160,6 +169,7 @@ export interface MenuInputEvent {
 }
 
 export interface HudSnapshot {
+  party: (Loadout & {hp:number; maxHp:number; anger:number; stamina:number; revive:number; trigger:string})[];
   mode: GameMode;
   levelNumber: number;
   levelName: string;

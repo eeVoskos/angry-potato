@@ -1,0 +1,19 @@
+.alley-session {
+  position: absolute; inset: 0; overflow: hidden; pointer-events: auto;
+  background: #352735; color: #372936; font-family: var(--font-body);
+}
+.alley-session:focus { outline: none; }
+.alley-session [hidden] { display: none !important; }
+.alley-canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+.alley-sheet { position: absolute; inset: 0; touch-action: pan-y; }
+.alley-hud .pause-icon-btn:focus-visible { outline: 3px solid #713543; outline-offset: 2px; }
+.alley-hud { pointer-events: none; }
+.alley-session[data-page="boss-ko"] .pause-icon-btn { visibility: hidden; }
+.alley-hint {
+  position: absolute; bottom: max(12px,env(safe-area-inset-bottom)); left: 10%; right: 10%;
+  color: #ffdf8a;
+}
+.alley-hint:empty { display: none; }
+@media (pointer: coarse), (max-width: 700px) {
+  .alley-hint { position: static; }
+}

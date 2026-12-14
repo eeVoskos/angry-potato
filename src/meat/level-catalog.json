@@ -1,0 +1,163 @@
+{
+  "version": 1,
+  "levels": [
+    {
+      "status": "published",
+      "id": "poolside-bbq-ambush",
+      "area": "meat-hunt",
+      "name": "Poolside BBQ Ambush",
+      "intro": "Mama set a place for everyone at the waterpark cookout. Giant Steak wants her as his side dish! Grab a bat and follow her checkered napkins across the pool deck.",
+      "exit": "Under the Colonel’s bucket is another checkered napkin. Mama drew an arrow in ketchup: through the side gate to Sausage Alley!",
+      "encounters": [
+        {
+          "id": "poolside-cookout",
+          "landmark": "Poolside Cookout · Drumstick Gang",
+          "stop": 960,
+          "enemies": [6, 7, 8, 9],
+          "roster": ["chicken"]
+        },
+        {
+          "id": "splash-pad",
+          "landmark": "Splash Pad · Sprinkler Crossing",
+          "stop": 1680,
+          "enemies": [18, 21, 24, 27],
+          "roster": ["burger", "chicken", "burger"],
+          "followUp": { "enemies": [14, 16, 18, 20], "roster": ["chicken", "burger", "chicken"] }
+        },
+        {
+          "id": "grill-line",
+          "landmark": "Grill Line · Basket Brigade",
+          "stop": 2480,
+          "enemies": [26, 30, 34, 38],
+          "roster": ["stacker", "chicken", "burger", "chicken", "chicken", "burger"]
+        },
+        {
+          "id": "side-gate",
+          "landmark": "Side Gate · Colonel Drumstick",
+          "stop": 3280,
+          "enemies": [10, 13, 16, 19],
+          "roster": ["burger", "chicken", "chicken", "stacker", "chicken"],
+          "boss": "colonel"
+        }
+      ]
+    },
+    {
+      "status": "published",
+      "id": "sausage-alley",
+      "area": "meat-hunt",
+      "name": "Sizzling Sausage Alley",
+      "intro": "Follow Mama’s checkered napkins beneath the hanging sausage links. Grab a loaner bat at her stall and look for the loading crane at the far end of the market.",
+      "exit": "The Baron's dock key fits! Beyond the cold-store door, Mama's napkin hangs from the diner's order rail.",
+      "encounters": [
+        {
+          "id": "mamas-stall",
+          "landmark": "Mama’s Stall · Loaner Bats",
+          "stop": 960,
+          "enemies": [8, 10, 11, 12],
+          "roster": [
+            "sausage"
+          ]
+        },
+        {
+          "id": "pickle-crates",
+          "landmark": "Pickle Crate Crossing",
+          "stop": 1680,
+          "enemies": [22, 28, 33, 36],
+          "roster": ["sausage", "burger", "chop", "chop", "sausage", "burger", "sausage", "sausage"]
+        },
+        {
+          "id": "sausage-stampede",
+          "landmark": "Casing Works · Sausage Stampede",
+          "stop": 2540,
+          "enemies": [32, 38, 42, 45],
+          "roster": ["sausage"],
+          "followUp": {
+            "enemies": [6, 7, 8, 9],
+            "roster": ["stacker", "sausage", "burger", "chop", "sausage", "sausage"]
+          }
+        },
+        {
+          "id": "loading-dock",
+          "landmark": "Loading Dock · Baron Bratwurst",
+          "stop": 3360,
+          "enemies": [13, 17, 20, 23],
+          "roster": ["burger", "sausage", "chop", "sausage"],
+          "boss": "baron"
+        }
+      ]
+    },
+    {
+      "status": "published", "id": "greasy-griddle-diner", "area": "meat-hunt", "name": "Greasy Griddle Diner",
+      "intro": "Through the service door! Mama has clipped a checkered napkin to the breakfast tickets.",
+      "exit": "Chef's last ticket says TAKEAWAY. Mama has drawn a little car on it: try the drive-thru!",
+      "encounters": [
+        {"id":"order-rail","landmark":"Order Rail · Ribbon Rashers","stop":960,"enemies":[8,10,12,14],"roster":["rasher"],
+          "followUp":{"enemies":[4,5,6,7],"roster":["burger","rasher","rasher"]}},
+        {"id":"counter-stools","landmark":"Counter Stools · Breakfast Rush","stop":1680,"enemies":[17,20,24,28],"roster":["burger","rasher","rasher"]},
+        {"id":"plate-pass","landmark":"Plate Pass · Kitchen Crew","stop":2440,"enemies":[25,30,34,38],"roster":["stacker","rasher","rasher","burger","rasher","burger"]},
+        {"id":"flat-top","landmark":"Flat Top · Chef Short Stack","stop":3250,"enemies":[9,12,15,18],"roster":["rasher","burger"],"boss":"shortorder"}
+      ]
+    },
+    {
+      "status": "published", "id": "drive-thru-burger-pit", "area": "meat-hunt", "name": "Drive-Thru Burger Pit",
+      "intro": "The dinner rush is circling the red pickup window. There goes Mama's takeaway carton!",
+      "exit": "Double Decker rolls aside. A soup lift sinks through the floor with a corner of checkered cloth caught in its grille.",
+      "encounters": [
+        {"id":"talk-box","landmark":"Talk Box · Order Up!","stop":960,"enemies":[12,15,18,21],"roster":["rasher"],
+          "followUp":{"enemies":[6,8,10,12],"roster":["burger","rasher","rasher"]}},
+        {"id":"switchback","landmark":"Switchback · Double Queue","stop":1830,"enemies":[18,21,25,29],"roster":["burger","rasher","burger","rasher","rasher"]},
+        {"id":"pickup-window","landmark":"Pickup Window · Rush Hour","stop":2510,"enemies":[22,26,30,34],"roster":["stacker","rasher","burger","rasher","burger","rasher"]},
+        {"id":"soup-lift","landmark":"Soup Lift · Double Decker","stop":3320,"enemies":[9,12,15,18],"roster":["rasher","burger"],"boss":"doubledeck"}
+      ]
+    },
+    {
+      "status": "published", "id": "bubbling-stew-cellar", "area": "meat-hunt", "name": "Bubbling Stew Cellar",
+      "intro": "Under the restaurant, peppercorn meatballs are bouncing out of Lady Ladle's copper pots.",
+      "exit": "A freight whistle! Mama has tied two napkins together outside the coal hatch. The smokehouse train is leaving.",
+      "encounters": [
+        {"id":"jar-shelves","landmark":"Pickling Shelves · Peppercorn Gang","stop":960,"enemies":[8,11,14,17],"roster":["meatball"],
+          "followUp":{"enemies":[3,4,5,6],"roster":["burger","meatball","meatball"]}},
+        {"id":"stock-kettles","landmark":"Stock Kettles · Rolling Boil","stop":1710,"enemies":[18,21,24,27],"roster":["burger","meatball","meatball"]},
+        {"id":"ladle-rack","landmark":"Ladle Rack · Kitchen Brigade","stop":2520,"enemies":[23,27,31,35],"roster":["stacker","meatball","burger","meatball","burger","meatball"]},
+        {"id":"coal-hatch","landmark":"Coal Hatch · Lady Ladle","stop":3290,"enemies":[10,13,16,19],"roster":["meatball","burger"],"boss":"ladle"}
+      ]
+    },
+    {
+      "status": "published", "id": "smokehouse-express", "area": "meat-hunt", "name": "Smokehouse Express",
+      "intro": "All aboard! Follow the loose napkins up the running boards, from the brake van to the engine.",
+      "exit": "The conductor hands over his waybill. One takeaway carton, transferred at the freezer dock. It's signed with Mama's ketchup thumbprint.",
+      "encounters": [
+        {"id":"brake-van","landmark":"Brake Van · Last Call","stop":960,"enemies":[7,9,11,13],"roster":["rasher"],
+          "followUp":{"enemies":[3,4,5,6],"roster":["burger","rasher","rasher"]}},
+        {"id":"dining-car","landmark":"Dining Car · Table Service","stop":1630,"enemies":[12,14,17,20],"roster":["burger","rasher","rasher"]},
+        {"id":"link-wagon","landmark":"Link Wagon · Loose Cargo","stop":2350,"enemies":[24,28,32,36],"roster":["sausage"]},
+        {"id":"coal-tender","landmark":"Coal Tender · Boiler Crew","stop":3020,"enemies":[13,15,18,21],"roster":["stacker","rasher","burger","rasher","burger","rasher"]},
+        {"id":"whistle-cab","landmark":"Whistle Cab · Conductor Kielbasa","stop":3720,"enemies":[9,12,15,18],"roster":["rasher","burger"],"boss":"conductor"}
+      ]
+    },
+    {
+      "status": "published", "id": "freezer-loading-dock", "area": "meat-hunt", "name": "Freezer Loading Dock",
+      "intro": "The train doors open onto a blue-white dock. Mama's napkins are frozen to the crate latches.",
+      "exit": "Slalom Hock drops the last crate tag: VOLCANO STEAKHOUSE. A trail of thawing napkins leads into the orange light.",
+      "encounters": [
+        {"id":"strip-curtains","landmark":"Strip Curtains · Cold Delivery","stop":960,"enemies":[10,12,14,16],"roster":["chop"],
+          "followUp":{"enemies":[5,6,7,8],"roster":["stacker","chop","chop","burger","chop"]}},
+        {"id":"pallet-aisle","landmark":"Pallet Aisle · Cold Storage","stop":1760,"enemies":[21,25,30,35],"roster":["burger","chop","chop"]},
+        {"id":"ice-plant","landmark":"Ice Plant · Night Shift","stop":2580,"enemies":[22,26,30,34],"roster":["stacker","chop","burger","chop","burger","chop"]},
+        {"id":"dispatch-ramp","landmark":"Dispatch Ramp · Slalom Hock","stop":3360,"enemies":[10,13,16,19],"roster":["burger","chop"],"boss":"hock"}
+      ]
+    },
+    {
+      "status": "published", "id": "charcoal-volcano-steakhouse", "area": "meat-hunt", "name": "Charcoal Volcano Steakhouse",
+      "intro": "Through the furnace arch! Mama's carton sits on the serving pass. Giant Steak is keeping the lid shut.",
+      "exit": "Mama pops the lid, waves her last napkin and calls everyone back to the cookout. This time there's a place for the whole party.",
+      "encounters": [
+        {"id":"ember-arch","landmark":"Ember Arch · Final Orders","stop":960,"enemies":[12,15,18,21],"roster":["rasher","burger","rasher"],
+          "followUp":{"enemies":[7,9,11,13],"roster":["stacker","rasher","burger","rasher","rasher"]}},
+        {"id":"coal-bunkers","landmark":"Coal Bunkers · Last Stampede","stop":1790,"enemies":[24,29,34,39],"roster":["sausage"]},
+        {"id":"grill-gallery","landmark":"Grill Gallery · House Special","stop":2570,"enemies":[24,28,32,36],"roster":["stacker","rasher","burger","rasher","burger","rasher","sausage"]},
+        {"id":"serving-pass","landmark":"Serving Pass · Giant Steak","stop":3430,"enemies":[10,14,18,22],"roster":["sausage","rasher","burger"],"boss":"steak"}
+      ]
+    }
+  ]
+}

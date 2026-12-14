@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { MOB, hitSegment, lockAim, mobStrike, mobTravel, ranged } from '../src/game/mobCombat.ts';
-import { fighterCue, sfxPath } from '../src/data/audioManifest.ts';
+import { BOSS_FOLEY, bossSound, fighterCue, sfxPath } from '../src/data/audioManifest.ts';
 import { VEGGIES } from '../src/data/levels.ts';
 
 test('committed melee reaches the original mark, misses a sidestep, and never hits a jumper', () => {
@@ -40,10 +40,10 @@ test('every species ships separate strike, knockout and boss recordings', () => 
   }
 });
 
-test('boss calls, attack grunts, mob reactions and Potato vocals all ship as distinct recordings', () => {
+test('boss entrances, tells, impacts and knockouts are different from the character vocals', () => {
   const ids = ['vocals/potato-effort', 'vocals/potato-hurt', 'vocals/potato-ko'];
   for (const kind of Object.keys(VEGGIES)) {
-    ids.push(`vocals/boss-${kind}-call`, `vocals/boss-${kind}-effort`, `vocals/mob-${kind}-hurt`);
+    ids.push(...BOSS_FOLEY.map(cue => bossSound(kind, cue)), `vocals/mob-${kind}-hurt`);
   }
   const hashes = ids.map(id => {
     const clip = readFileSync(new URL(`../public/${sfxPath(id)}`, import.meta.url));

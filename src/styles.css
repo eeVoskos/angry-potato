@@ -1,3 +1,80 @@
+@font-face {
+  font-family: 'Fira Sans Extra Condensed';
+  src: url('/fonts/FiraSansExtraCondensed-BlackItalic.ttf') format('truetype');
+  /* The baked-in slant is the default arcade display style. */
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'M PLUS Rounded 1c';
+  src: url('/fonts/MPlusRounded1c-Regular-LatinExtended.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'M PLUS Rounded 1c';
+  src: url('/fonts/MPlusRounded1c-Regular-GreekExtended.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+1F00-1FFF;
+}
+
+@font-face {
+  font-family: 'M PLUS Rounded 1c';
+  src: url('/fonts/MPlusRounded1c-Regular-Latin.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'M PLUS Rounded 1c';
+  src: url('/fonts/MPlusRounded1c-Regular-Greek.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+
+@font-face {
+  font-family: 'M PLUS Rounded 1c';
+  src: url('/fonts/MPlusRounded1c-Bold-LatinExtended.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'M PLUS Rounded 1c';
+  src: url('/fonts/MPlusRounded1c-Bold-GreekExtended.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+1F00-1FFF;
+}
+
+@font-face {
+  font-family: 'M PLUS Rounded 1c';
+  src: url('/fonts/MPlusRounded1c-Bold-Latin.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'M PLUS Rounded 1c';
+  src: url('/fonts/MPlusRounded1c-Bold-Greek.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+
 :root {
   --ink: #1e130c;
   --cream: #fff7e6;
@@ -9,8 +86,8 @@
   --green: #70c143;
   --teal: #00b4d8;
   --purple: #7b2cbf;
-  --font-display: 'Bangers', 'Impact', 'Trebuchet MS', sans-serif;
-  --font-body: 'Fredoka', 'Nunito', 'Comic Sans MS', system-ui, sans-serif;
+  --font-display: 'Fira Sans Extra Condensed', 'Arial Narrow', sans-serif;
+  --font-body: 'M PLUS Rounded 1c', 'Fira Sans Extra Condensed', system-ui, sans-serif;
 }
 
 * {
@@ -78,22 +155,45 @@ body,
 /* ==================== FIGHT OVERLAY ==================== */
 .hud-root { position: absolute; inset: 0; padding: max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left)); }
 .hud-top { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: start; gap: .7vw; }
+.fight-party.multiseat {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr);
+  justify-items: center; align-items: stretch; gap: clamp(4px,1vw,16px);
+}
+.hud-top:has(.multiseat) { grid-template-columns: minmax(0,1fr) auto; }
+.hud-top:has(.multiseat) .hud-center { grid-column: 1 / -1; grid-row: 2; }
+.hud-top:has(.multiseat) .hud-right { grid-column: 2; grid-row: 1; }
 .hero-status { display: flex; align-items: center; gap: 2px; }
-.hero-badge { width: clamp(38px,7.6vh,75px); position: relative; }
+.hero-badge { width: clamp(40px,8.2vh,80px); position: relative; }
 .hud-portrait { display: block; width: 100%; filter: drop-shadow(1px 2px #302330); }
+.hero-status[data-hero="sweet"] .hud-portrait.furious { filter: drop-shadow(0 0 3px #ffb42f) drop-shadow(1px 2px #302330); }
 .badge-weapon { position: absolute; width: 64%; left: -12%; bottom: -7%; transform: rotate(-15deg); filter: drop-shadow(1px 2px #302330); }
-.hero-vitals { width: clamp(90px,13vw,176px); position: relative; transform: rotate(-2deg); }
+.hero-vitals { width: clamp(92px,14vw,188px); transform: rotate(-2deg); }
+.multiseat .hero-status {
+  width: min(100%,254px); min-width: 0; gap: clamp(3px,.7vw,10px); padding: clamp(3px,.55vw,8px);
+  background: #2d2634ed; border: 1px solid #150f19; border-top: 3px solid var(--seat);
+  border-radius: 6px; box-shadow: 1px 2px #281c29b0;
+}
+.multiseat .hero-badge { flex: 0 0 clamp(30px,30%,76px); }
+.multiseat .hero-vitals { flex: 1; min-width: 0; width: auto; transform: none; }
+.hud-seat-number {
+  position: absolute; top: 0; left: 0; padding: .12em .27em; border: 1px solid #382535; border-radius: 3px;
+  background: var(--seat); color: #302330; font: 700 clamp(11px,2.15vh,21px)/1 var(--font-display);
+}
+.fight-party:not(.multiseat) .hud-seat-number { display: none; }
 .icon-meter { display: block; width: 100%; filter: drop-shadow(1px 2px #281c29); overflow: visible; }
 .hud-hp { color: #f57868; }
 .hud-hp.low { color: #ff413b; }
 .hud-anger { width: 70%; color: #ffd260; margin-top: 1px; }
 .hero-reserves { display: flex; align-items: center; gap: 4%; }
 .hud-stamina { width: 26%; color: #89e7d6; }
-.anger-ready-banner { position: absolute; top: 100%; color: #ffde6c; font: 700 clamp(12px,2vh,22px) var(--font-display); paint-order: stroke fill; -webkit-text-stroke: 3px #342735; white-space: nowrap; }
+.hero-notices { font: 700 clamp(11px,2.1vh,20px)/1.12 var(--font-display); min-height: 1.12em; }
+.fight-party:not(.multiseat) .hero-notices:not(:has(.anger-ready-banner:not(.hidden),.hud-vital-note:not(:empty))) { display: none; }
+.anger-ready-banner, .hud-vital-note { color: #ffde6c; paint-order: stroke fill; -webkit-text-stroke: 3px #342735; white-space: nowrap; }
+.hud-vital-note { color: var(--seat); }
 @keyframes pulseBoom { to { filter: brightness(1.22); } }
-.hud-center { display: grid; justify-items: center; align-items: start; min-width: 0; }
+.hud-center { display: grid; justify-items: center; align-items: start; min-width: 0; gap: 2px; text-align: center; }
 .progress-pill, .boss-bar-card { color: #fff0b7; font: 700 clamp(12px,2.8vh,26px) var(--font-display); letter-spacing: .035em; filter: drop-shadow(1px 2px #382735); }
-.progress-pill { display: inline-flex; align-items: center; gap: .1em; padding: .08em .9em; background: #293a39dc; clip-path: polygon(0 10%,99% 0,96% 50%,100% 87%,2% 100%,4% 52%); }
+.progress-pill { display: inline-flex; align-items: center; gap: .1em; max-width: 100%; padding: .08em .9em; background: #293a39dc; clip-path: polygon(0 10%,99% 0,96% 50%,100% 87%,2% 100%,4% 52%); }
 .boss-bar-card { min-width: min(27vw,280px); text-align: center; }
 .boss-bar-name { paint-order: stroke fill; -webkit-text-stroke: 3px #362335; }
 .boss-bar-name::before { content: '♛ '; color: #ffd265; }
@@ -102,12 +202,20 @@ body,
 .boss-bar-fill { height: 100%; background: #ef7459; transition: width .12s ease; }
 .hud-right { display: flex; align-items: center; gap: 6px; }
 .combo-badge, .hud-banner-title, .pause-icon-btn { color: #ffda76; font: 700 clamp(19px,3.5vh,36px) var(--font-display); paint-order: stroke fill; -webkit-text-stroke: .14em #382535; text-shadow: 1px 2px #382535; }
-.combo-badge { transform: rotate(-7deg); }
+.combo-badge { font-size: clamp(14px,2.7vh,27px); transform: rotate(-3deg); }
 .pause-icon-btn { pointer-events: auto; width: 44px; height: 44px; color: #fff2c7; border: 0; background: transparent; cursor: pointer; }
-.hud-banner { text-align: center; margin-top: 2vh; }
+.hud-banner { text-align: center; margin-top: .8vh; }
 .hud-banner-title { font-size: clamp(22px,5vh,48px); transform: rotate(-3deg); }
 .hud-banner-sub { color: #fff1cc; font: 700 clamp(11px,1.8vh,17px) var(--font-body); text-shadow: 0 1px 3px #241c26,1px 1px #241c26; }
-@media (max-width: 520px) { .trail-location, .combo-badge { font-size: .78rem; } .hud-right { gap: 1px; } }
+@media (max-width: 560px) {
+  .hud-top { grid-template-columns: minmax(0,1fr) auto; row-gap: 6px; }
+  .hud-top .hud-center { grid-column: 1 / -1; grid-row: 2; }
+  .hud-top .hud-right { grid-column: 2; grid-row: 1; }
+  .fight-party.multiseat:has(> :nth-child(3)) .hero-status { flex-direction: column; justify-content: center; }
+  .fight-party.multiseat:has(> :nth-child(3)) .hero-badge { flex: none; width: min(64%,43px); }
+  .fight-party.multiseat:has(> :nth-child(3)) .hero-vitals { flex: none; width: 100%; }
+  .trail-location { font-size: .78rem; }
+}
 
 /* ==================== LANDSCAPE TOUCH CONTROLS ==================== */
 

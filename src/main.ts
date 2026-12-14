@@ -9,6 +9,9 @@ import { HudView } from './ui/hud';
 import { MenuSystem } from './ui/menuSystem';
 import { TouchControls } from './ui/touchControls';
 import { HEAVY_COST } from './game/combatBalance';
+import { AlleySession } from './meat/alleySession';
+import { getLanguage, setLanguage, t } from './i18n/index';
+import { loadComicArt } from './art/comicArt';
 
 function bootstrap(): void {
   const canvasContainer = document.getElementById('canvas-container') as HTMLElement;
@@ -19,13 +22,15 @@ function bootstrap(): void {
   const dismissRotateBtn = document.getElementById('dismiss-rotate-btn') as HTMLButtonElement;
 
   const save = new SaveManager();
+  setLanguage(save.getData().language);
   const audio = new AudioManager();
   audio.setVolumes(save.getData().volumes);
 
   const input = new InputManager(
     save.getData().selectedControl,
     save.getData().gamepadPreset,
-    save.getData().gamepadOverrides
+    save.getData().gamepadOverrides,
+    save.getData().gamepadMenuSwaps
   );
   const touchControls = new TouchControls(touchLayer, input);
 
@@ -36,7 +41,7 @@ function bootstrap(): void {
     const playing = menu?.getScreen() === 'playing';
     const isTouch = input.getEffectiveScheme() === 'touch';
     const inKnockout = canvasContainer.parentElement?.classList.contains('showing-ko');
-    touchControls.setVisible(Boolean(playing && isTouch && !inKnockout));
+    touchControls.setVisible(Boolean(playing && isTouch && !inKnockout && (!engine?.hasParty || engine.localSlot)));
   };
 
   const hud = new HudView(hudLayer, () => {
@@ -47,13 +52,25 @@ function bootstrap(): void {
       menu.showScreen('paused');
     }
   });
+  function refreshLanguage() {
+    document.documentElement.lang = getLanguage();
+    document.title = t('ANGRY POTATO — Veggie Arena Smash!');
+    rotateOverlay.querySelector('h2')!.textContent = t('Rotate to Landscape!');
+    rotateOverlay.querySelector('p')!.textContent = t('Angry Potato plays best sideways on phones & tablets.');
+    dismissRotateBtn.textContent = `▶ ${t('Play Anyway')}`;
+    touchControls.refreshLanguage();
+    hud.refreshLanguage();
+  }
+  refreshLanguage();
 
   engine = new GameEngine(canvasContainer, audio, input, save, {
     getScreen: () => menu.getScreen(),
     onHudUpdate: (snap) => {
       hud.update(snap);
-      touchControls.setExplosionReady(snap.angerReady);
-      touchControls.setHeavyReady(snap.stamina >= HEAVY_COST);
+      const local = snap.party.find(p => p.slot === engine?.localSlot);
+      touchControls.setExplosionReady(local ? local.anger >= 100 : snap.angerReady);
+      touchControls.setHeavyReady((local?.stamina ?? snap.stamina) >= HEAVY_COST);
+      touchControls.setCoop(snap.party.length > 1);
       syncTouchVisibility();
     },
     onRunComplete: (summary) => {
@@ -67,13 +84,26 @@ function bootstrap(): void {
       touchControls.setVisible(false);
       menu.showScreen('paused');
     },
+    onSeatsChanged: () => { if (menu.getScreen() === 'paused') menu.showScreen('paused'); },
   });
 
   menu = new MenuSystem(menuLayer, save, audio, input, {
-    onStartGame: (mode, levelId, weaponId) => {
+    exitToDesktop: window.angryPotatoDesktop?.quit,
+    onLanguageChange: refreshLanguage,
+    missingPlayers: () => engine.missingPlayers,
+    onOpenStoryStage: (area, level, party) => {
+      input.setGameplayInputEnabled(false);
+      hud.setVisible(false);
+      touchControls.setVisible(false);
+      new AlleySession(menuLayer, audio, area, level, save, engine.renderer, (to, selectedLevel, draft) => {
+        input.setGameplayInputEnabled(true);
+        menu.returnFromStory(to, selectedLevel, draft);
+      }, party);
+    },
+    onStartGame: (mode, levelId, weaponId, party) => {
       audio.unlock();
       hud.setVisible(true);
-      engine.startRun(mode, levelId, weaponId);
+      engine.startRun(mode, levelId, weaponId, party);
       syncTouchVisibility();
     },
     onResumeGame: () => {
@@ -117,4 +147,4 @@ function bootstrap(): void {
   checkOrientation();
 }
 
-bootstrap();
+void loadComicArt().then(bootstrap);

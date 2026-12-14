@@ -1,19 +1,21 @@
 import * as THREE from 'three';
 import type { AudioManager } from '../audio/audioManager';
-import { chooseBossMove, TECHNIQUES, type BossMove } from '../data/bossMoves';
+import { bossMoveInRange, chooseBossMove, REPERTOIRE, TECHNIQUES, type BossMove } from '../data/bossMoves';
 import { VEGGIES } from '../data/levels';
-import { fighterCue } from '../data/audioManifest';
-import { createShieldTexture } from '../art/spriteFactory';
+import { bossSound } from '../data/audioManifest';
+import { createGroundRingTexture, createShieldTexture } from '../art/spriteFactory';
 import type { PaintedArena } from '../world/paintedArena';
 import type { EnemyEntity } from './gameEngine';
 import type { VfxSystem } from './vfxSystem';
+import { mobInk } from './mobShots';
+import { hitSegment } from './mobCombat';
 
 interface Position { x: number; y: number; z: number }
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 // One fight owns its aim, follow-up beats and thrown pod. All clocks use
 // simulation time, so pause/hit-stop freeze the tells and hazards together.
-export class BossFight {
+export class BossFight<T extends Position> {
   move: BossMove | null = null;
   private beatsLeft = 0;
   private duration = 0;
@@ -24,14 +26,50 @@ export class BossFight {
   private shield: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
   private laneInk: THREE.CanvasTexture | null = null;
   private readonly ringInk: THREE.Texture;
+  private readonly struck = new Set<T>();
+  private raidTurn = 0;
+  private phaseMovePending = false;
+
+  get hasRaidShield() {
+    return this.carrotRaid && this.b.bossPhase === 1 &&
+      (this.b.state === 'chase' || this.b.state === 'windup' || this.b.state === 'toss');
+  }
+
+  get reservesThreat() {
+    return this.b.state === 'chase' ? this.carrotRaid && this.b.attackTimer <= .18 :
+      ['windup', 'leap', 'charge', 'attack', 'toss', 'retreat'].includes(this.b.state);
+  }
+
+  get guarding() { return this.b.state === 'windup' && !!this.move && !!TECHNIQUES[this.move].shield; }
+  get progress() { return this.duration > 0 ? 1 - this.b.stateTimer / this.duration : 0; }
+
+  private get raidShieldIsSeparate() {
+    const material = this.b.bodyMesh.material;
+    return this.carrotRaid && material instanceof THREE.MeshBasicMaterial && material.map?.userData.comicFighter;
+  }
+
+  private showShield() {
+    const b = this.b;
+    if (!this.shield) {
+      this.shield = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({
+        map: createShieldTexture(), transparent: true, side: THREE.DoubleSide, alphaTest: .05,
+        color: this.raidShieldIsSeparate ? '#caa875' : '#ffffff',
+      }));
+      b.group.add(this.shield);
+    }
+    this.shield.position.set((this.raidShieldIsSeparate ? -.32 : .55) * b.scale, .9 * b.scale, .22);
+    this.shield.visible = true;
+  }
 
   constructor(
     private readonly b: EnemyEntity,
     private readonly arena: PaintedArena,
     private readonly audio: AudioManager,
     private readonly vfx: VfxSystem,
-    private readonly hit: (damage: number, knock: number) => void,
+    private readonly hit: (damage: number, knock: number, victim: T) => void,
     private readonly summon: () => void,
+    private readonly fighters: () => T[],
+    private readonly carrotRaid = false,
   ) {
     this.ringInk = (b.telegraphMesh!.material as THREE.MeshBasicMaterial).map!;
   }
@@ -58,7 +96,6 @@ export class BossFight {
     if (this.pod) {
       this.pod.removeFromParent();
       this.pod.geometry.dispose();
-      this.pod.material.map?.dispose();
       this.pod.material.dispose();
       this.pod = null;
     }
@@ -104,24 +141,15 @@ export class BossFight {
 
   private holdPod(): void {
     if (!this.pod) {
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 96;
-      const c = canvas.getContext('2d')!;
-      c.lineWidth = 5;
-      c.strokeStyle = '#392336';
-      c.fillStyle = '#f6854c';
-      c.beginPath(); c.ellipse(48, 55, 31, 29, -.3, 0, 2 * Math.PI); c.fill(); c.stroke();
-      c.fillStyle = '#90c85e';
-      c.beginPath(); c.moveTo(46,32); c.quadraticCurveTo(37,5,65,7); c.quadraticCurveTo(64,24,46,32); c.fill(); c.stroke();
-      c.fillStyle = '#fff3b6';
-      c.beginPath(); c.ellipse(36,47,5,9,.6,0,2*Math.PI); c.fill();
-      const map = new THREE.CanvasTexture(canvas);
-      map.colorSpace = THREE.SRGBColorSpace;
-      this.pod = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
+      const size = this.carrotRaid ? 1.9 : 1.3;
+      this.pod = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({
+        map: mobInk(this.b.kind), transparent: true, depthWrite: false,
+      }));
       this.b.group.parent!.add(this.pod);
     }
-    this.pod.visible = true;
+    this.pod.visible = !this.b.weapon || this.b.kind !== 'carrot' && this.b.kind !== 'pepper';
     this.pod.scale.setScalar(1);
+    this.pod.rotation.z = 0;
     this.pod.position.set(this.b.x + this.b.facing * .8, this.b.scale * 1.15, this.b.z + .1);
   }
 
@@ -131,16 +159,23 @@ export class BossFight {
     b.targetZ = p.z;
     b.facing = p.x >= b.x ? 1 : -1;
     b.vx = b.vz = 0;
-    b.hasDealtHit = false;
+    this.struck.clear();
     this.steamTime = 0;
     const mark = b.telegraphMesh!;
-    (mark.material as THREE.MeshBasicMaterial).map = this.ringInk;
+    (mark.material as THREE.MeshBasicMaterial).map = spec.family === 'zone'
+      ? createGroundRingTexture(move === 'vents' ? '#f27543' : '#e1a3cf') : this.ringInk;
     mark.visible = true;
     mark.rotation.set(-Math.PI / 2, 0, 0, 'YXZ');
     // The bright rim in the 256px ring sprite is at radius 104px.
     const diameter = spec.radius * 256 / 104;
     mark.scale.set(diameter, diameter, 1);
-    mark.position.set(p.x, .08, p.z);
+    if (spec.family === 'zone' || move === 'cinderCross') {
+      const side = this.beatsLeft % 2 ? -1 : 1;
+      const step = move === 'vents' ? 2.7 : 1.1;
+      b.targetX = clamp(p.x + side * step, this.arena.bounds.minX, this.arena.bounds.maxX);
+      b.targetZ = clamp(p.z - side * step * .55, this.arena.backZ(b.targetX), this.arena.bounds.maxZ);
+    }
+    mark.position.set(b.targetX, .08, b.targetZ);
     if (spec.family === 'pound') {
       b.targetX = b.x; b.targetZ = b.z;
       mark.position.set(b.x, .08, b.z);
@@ -148,7 +183,8 @@ export class BossFight {
       const dx = p.x - b.x, dz = p.z - b.z;
       const distance = Math.hypot(dx, dz);
       const ux = distance > .01 ? dx / distance : b.facing, uz = distance > .01 ? dz / distance : 0;
-      const reach = spec.family === 'rush' ? Math.min(14, distance + 2.3) : Math.min(3.6, distance + .35);
+      const reach = spec.family === 'rush' ? Math.min(spec.reach ?? 14, distance + (move === 'overroll' ? 4.3 : 2.3)) :
+        spec.reach ?? Math.min(3.6, distance + .35);
       // Sample the actual belt, including curved rear edges. The boss stops
       // on the warned line instead of sliding sideways along a wall.
       let length = 0;
@@ -162,19 +198,12 @@ export class BossFight {
       mark.rotation.set(-Math.PI / 2, -Math.atan2(uz, ux), 0, 'YXZ');
       this.markLane(length, spec.radius);
     } else if (spec.family === 'lob') {
+      if (this.pod) this.pod.visible = true;
       this.holdPod();
     }
-    if (move === 'counter') {
-      if (!this.shield) {
-        this.shield = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({
-          map: createShieldTexture(), transparent: true, side: THREE.DoubleSide, alphaTest: .05,
-        }));
-        b.group.add(this.shield);
-      }
-      this.shield.position.set(.55 * b.scale, .9 * b.scale, .22);
-      this.shield.visible = true;
-    }
-    this.audio.playSfx(fighterCue(b.kind, 'boss'), { gain: .68, pitchJitter: .045 });
+    if (spec.shield) this.showShield();
+    this.audio.playSfx(move === 'raidAxe' ? 'fighters/raid-ready' :
+      move === 'raidClap' ? 'fighters/raid-clap-tell' : bossSound(b.kind, 'tell'), { gain: .85, pitchJitter: .025 });
     this.begin('windup', spec.tell);
   }
 
@@ -183,11 +212,15 @@ export class BossFight {
     b.y = b.vy = b.vx = b.vz = 0;
     b.bodyMesh.rotation.z = 0;
     b.telegraphMesh!.visible = false;
-    if (this.pod) this.pod.visible = false;
+    const stuckAxe = this.move === 'raidAxe' && this.pod;
+    if (stuckAxe) {
+      stuckAxe.position.y = .64;
+      stuckAxe.rotation.z = -.36;
+    } else if (this.pod) this.pod.visible = false;
     if (--this.beatsLeft > 0) {
       this.warn(p);
     } else {
-      this.begin('recover', Math.max(.65, TECHNIQUES[this.move!].recovery * (b.bossPhase === 2 ? .55 : .70)));
+      this.begin('recover', TECHNIQUES[this.move!].recovery);
       this.vfx.spawnSteamPuff(b.x, 0, b.z, '#ffedbb');
     }
   }
@@ -195,42 +228,54 @@ export class BossFight {
   private impact(p: Position, x: number, z: number): void {
     const b = this.b, spec = TECHNIQUES[this.move!];
     const tint = VEGGIES[b.kind].primaryColor;
-    this.audio.playSfx(fighterCue(b.kind, 'strike'), { gain: 1.1 });
+    this.audio.playSfx(this.move === 'raidClap' ? 'fighters/raid-clap' :
+      this.move === 'raidAxe' ? 'fighters/raid-stick' : bossSound(b.kind, 'impact'), { gain: 1.1 });
     this.vfx.spawnShockwaveRing(x, z, tint, .35, spec.radius, .35);
     this.vfx.spawnHitBurst(x, .15, z, tint, 12);
-    if (Math.hypot(p.x - x, p.z - z) <= spec.radius && p.y < 1.25) {
-      this.hit(Math.round(b.damage * spec.power), Math.sign(p.x - x || b.facing) * 7.2);
+    if (spec.family === 'zone') {
+      for (let i = -1; i <= 1; i++) this.vfx.spawnSteamPuff(x + i * .68, .2, z, tint);
+    }
+    for (const victim of this.fighters()) {
+      if (Math.hypot(victim.x - x, victim.z - z) <= spec.radius && victim.y < 1.25)
+        this.hit(Math.round(b.damage * spec.power), Math.sign(victim.x - x || b.facing) * 7.2, victim);
     }
     this.finishBeat(p);
   }
 
   private release(p: Position): void {
     const b = this.b, spec = TECHNIQUES[this.move!];
-    if (this.beatsLeft === spec.beats) this.audio.playSfx(`vocals/boss-${b.kind}-effort`);
     if (this.shield) this.shield.visible = false;
     const d = Math.hypot(b.targetX - b.x, b.targetZ - b.z);
-    if (spec.family === 'pound') {
-      this.impact(p, b.x, b.z);
+    if (spec.family === 'pound' || spec.family === 'zone') {
+      this.impact(p, b.targetX, b.targetZ);
     } else if (spec.family === 'jump') {
-      this.begin('leap', this.move === 'doubleHop' ? .55 : .83);
+      this.begin('leap', this.move === 'bellflower' ? .62 : this.move === 'rigging' ? .96 : .83);
     } else if (spec.family === 'lob') {
-      this.begin('toss', 1.05); // arc, then a short bounce/fuse on the marked spot
+      if (this.move === 'raidAxe') this.audio.playSfx('fighters/raid-throw', { gain: 1.05 });
+      this.begin('toss', this.move === 'raidAxe' ? .64 : this.move === 'volley' ? .50 : .68);
     } else {
-      b.telegraphMesh!.visible = false;
       const rush = spec.family === 'rush';
-      this.audio.playSfx(fighterCue(b.kind, 'strike'), { gain: 1.05 });
+      if (this.carrotRaid) b.telegraphMesh!.visible = false;
+      else (b.telegraphMesh!.material as THREE.MeshBasicMaterial).opacity = .40;
+      this.audio.playSfx(bossSound(b.kind, 'impact'), { gain: 1.05 });
       if (!rush) this.vfx.spawnSlash(b.x, .3, b.z, b.facing, VEGGIES[b.kind].accentColor, 2.5, false);
-      this.begin(rush ? 'charge' : 'attack', Math.max(.18, d / (rush ? (this.move === 'bull' ? 18 : 13) : 10)));
+      this.begin(rush ? 'charge' : 'attack', Math.max(.18, d / (spec.pace ?? (rush ? 13 : 10))));
     }
   }
 
-  update(dt: number, p: Position, cameraX: number, halfWidth: number): void {
+  update(dt: number, p: Position, cameraX: number, halfWidth: number, mayAttack = true): void {
     const b = this.b;
     if (b.hp <= b.maxHp / 2 && b.bossPhase === 1) {
       b.bossPhase = 2;
-      this.audio.playSfx(`vocals/boss-${b.kind}-call`);
       this.vfx.spawnShockwaveRing(b.x, b.z, '#ffbe0b', .5, 2.5, .4);
-      if (b.kind === 'celery') this.summon();
+      if (!this.carrotRaid) {
+        this.phaseMovePending = this.move !== null;
+        this.summon();
+      }
+      if (this.carrotRaid) {
+        this.raidTurn = 0;
+        this.summon();
+      }
     }
     if (b.state !== 'leap' && (b.y > 0 || b.vy !== 0)) {
       b.vy -= 28 * dt; b.y += b.vy * dt;
@@ -246,16 +291,28 @@ export class BossFight {
         b.x += b.vx * dt; b.z += b.vz * dt;
         b.vx *= Math.pow(.02, dt); b.vz *= Math.pow(.02, dt);
       }
-      if (b.stateTimer <= 0 && b.y === 0) { b.state = 'chase'; b.attackTimer = .05; }
+      if (b.stateTimer <= 0 && b.y === 0) {
+        if (this.pod) this.pod.visible = false;
+        b.state = 'chase';
+        b.attackTimer = .05;
+      }
     } else if (b.state === 'chase') {
       b.facing = dx >= 0 ? 1 : -1;
       if (b.y > 0) return; // entrance or knock-up, never start a tell in mid-air
       b.attackTimer -= dt;
-      const next = b.attackTimer <= 0 ? chooseBossMove(b.kind, this.move, distance, b.bossPhase === 2, Math.random()) : null;
+      const raidMoves: readonly BossMove[] = b.bossPhase === 2 ? ['raidClap', 'bull', 'raidClap'] : ['raidAxe', 'jab', 'raidAxe'];
+      const raidMove = raidMoves[this.raidTurn % raidMoves.length];
+      const enraged = REPERTOIRE[b.kind].enraged;
+      const next = !mayAttack || b.attackTimer > 0 ? null : this.carrotRaid
+        ? distance <= (raidMove === 'jab' ? 3.7 : 11) ? raidMove : null
+        : this.phaseMovePending ? bossMoveInRange(enraged, distance) ? enraged : null
+          : chooseBossMove(b.kind, this.move, distance, b.bossPhase === 2, Math.random());
       if (next) {
+        if (this.carrotRaid) this.raidTurn++;
+        this.phaseMovePending = false;
         this.move = next;
         this.beatsLeft = TECHNIQUES[next].beats;
-        if (next === 'bull') {
+        if (next === 'bull' || next === 'gateCrash' || next === 'starting') {
           // Back into a visible corner of the current fight, then plant and snort.
           const margin = Math.max(1, Math.min(7.5, halfWidth - 1.6));
           const left = Math.max(this.arena.bounds.minX + .4, cameraX - margin);
@@ -267,7 +324,7 @@ export class BossFight {
           this.warn(p);
         }
       } else if (distance > 1.8) {
-        const stride = Math.min(distance, b.speed * (distance > 6 ? 1.85 : 1.25) * dt);
+        const stride = Math.min(distance, b.speed * (distance > 6 ? 1.85 : 1.25) * (this.carrotRaid && b.bossPhase === 2 ? 1.26 : 1) * dt);
         b.x += dx / distance * stride; b.z += dz / distance * stride;
         b.walkPhase += dt * 9;
       }
@@ -282,29 +339,39 @@ export class BossFight {
     } else {
       const t = clamp(1 - b.stateTimer / this.duration, 0, 1);
       if (b.state === 'toss') {
-        const flight = Math.min(1, t / .72);
+        const flight = Math.min(1, t);
         const handX = this.fromX + b.facing * .8;
+        const arrow = this.move === 'volley';
         this.pod!.position.set(handX + (b.targetX - handX) * flight,
-          (b.scale * 1.15 - .44) * (1 - flight) + Math.sin(Math.PI * flight) * 3.8 + .44,
+          (b.scale * 1.15 - .44) * (1 - flight) + Math.sin(Math.PI * flight) * (arrow ? 1.2 : 3.8) + .44,
           this.fromZ + .1 + (b.targetZ - this.fromZ - .1) * flight);
-        this.pod!.rotation.z = flight * Math.PI * 2;
-        this.pod!.scale.setScalar(1 + Math.max(0, t - .72) * 1.6);
+        this.pod!.rotation.z = arrow ? (b.facing === 1 ? -.18 : Math.PI + .18) : flight * Math.PI * 2;
         if (t === 1) this.impact(p, b.targetX, b.targetZ);
       } else {
-        b.x = this.fromX + (b.targetX - this.fromX) * t;
-        b.z = this.fromZ + (b.targetZ - this.fromZ) * t;
+        const spec = TECHNIQUES[this.move!];
+        const previous = { x: b.x, z: b.z };
+        const progress = b.state === 'charge' && spec.skid ? 1 - (1 - t) ** 2 : t;
+        b.x = this.fromX + (b.targetX - this.fromX) * progress;
+        b.z = this.fromZ + (b.targetZ - this.fromZ) * progress;
         if (b.state === 'retreat') {
           b.facing = dx >= 0 ? 1 : -1; b.walkPhase += dt * 16;
           if (t === 1) this.warn(p);
         } else if (b.state === 'leap') {
-          b.y = 4 * t * (1 - t) * (this.move === 'doubleHop' ? 2.2 : 4.3);
+          b.y = 4 * t * (1 - t) * (spec.height ?? 4.3);
           if (t === 1) this.impact(p, b.x, b.z);
         } else {
-          const spec = TECHNIQUES[this.move!];
-          if (this.move === 'roll') b.bodyMesh.rotation.z = -b.facing * t * Math.PI * 4;
-          if (!b.hasDealtHit && Math.hypot(p.x - b.x, p.z - b.z) < spec.radius && p.y < 1.5) {
-            b.hasDealtHit = true;
-            this.hit(Math.round(b.damage * spec.power), b.facing * 7);
+          if (spec.spin) b.bodyMesh.rotation.z = -b.facing * t * Math.PI * 2 * spec.spin;
+          if (this.move === 'smokeDash' || this.move === 'waveRun' || spec.skid) {
+            this.steamTime -= dt;
+            if (this.steamTime <= 0) {
+              this.vfx.spawnSteamPuff(b.x, .2, b.z, this.move === 'waveRun' ? '#8ddbee' : '#ded0c1');
+              this.steamTime = .1;
+            }
+          }
+          for (const victim of this.fighters()) {
+            if (this.struck.has(victim) || !hitSegment(victim, previous, b, spec.radius) || victim.y >= 1.5) continue;
+            this.struck.add(victim);
+            this.hit(Math.round(b.damage * spec.power), b.facing * 7, victim);
           }
           if (t === 1) this.finishBeat(p);
         }
@@ -312,5 +379,9 @@ export class BossFight {
     }
     b.x = clamp(b.x, this.arena.bounds.minX, this.arena.bounds.maxX);
     b.z = clamp(b.z, this.arena.backZ(b.x), this.arena.bounds.maxZ);
+    if (this.raidShieldIsSeparate) {
+      if (this.hasRaidShield) this.showShield();
+      else if (this.shield) this.shield.visible = false;
+    }
   }
 }

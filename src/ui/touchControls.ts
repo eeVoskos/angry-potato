@@ -1,4 +1,5 @@
 import type { InputManager } from '../input/inputManager';
+import { t } from '../i18n/index';
 
 function actionGlyph(path: string): string {
   return `<svg aria-hidden="true" viewBox="0 0 32 32"><path d="${path}" stroke-linejoin="round"/></svg>`;
@@ -34,7 +35,8 @@ export class TouchControls {
         <button class="touch-btn light" id="touch-light" type="button" aria-label="Light attack">${actionGlyph('M7 21L23 4l6-1-1 7-16 15 3 3-2 2-5-6-4 5-2-2 5-5-4-4 2-2z')}</button>
         <button class="touch-btn heavy" id="touch-heavy" type="button" aria-label="Heavy attack">${actionGlyph('M3 26l13-14 4 4L7 30zM11 8l7-7 13 12-8 8z')}</button>
         <button class="touch-btn jump" id="touch-jump" type="button" aria-label="Jump">${actionGlyph('M3 19Q9 1 17 3q8 1 10 13l4-2-4 12-10-7 5-1Q18 0 7 20zM1 26l8-3-2 5z')}</button>
-        <button class="touch-btn shield" id="touch-shield" type="button" aria-label="Block, or roll while moving">${actionGlyph('M16 2Q22 7 29 7q-1 17-13 23Q4 24 3 7q8 0 13-5z')}</button>
+          <button class="touch-btn shield" id="touch-shield" type="button" aria-label="Block, or roll while moving">${actionGlyph('M16 2Q22 7 29 7q-1 17-13 23Q4 24 3 7q8 0 13-5z')}</button>
+          <button class="touch-btn" id="touch-help" hidden type="button" aria-label="Hold to revive">✚</button>
       </div>
     `;
     this.container.appendChild(this.root);
@@ -48,17 +50,30 @@ export class TouchControls {
     this.bindButtons();
   }
 
+  refreshLanguage(): void {
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>('[aria-label]')) {
+      const source = button.dataset.label ?? button.getAttribute('aria-label')!;
+      button.dataset.label = source;
+      button.setAttribute('aria-label', t(source));
+    }
+  }
+
   setVisible(show: boolean): void {
     this.visible = show;
     this.root.classList.toggle('hidden', !show);
     if (!show) {
       this.resetStick();
       this.input.touch.blockHeld = false;
+      this.input.touch.reviveHeld = false;
     }
   }
 
   setExplosionReady(ready: boolean): void {
     this.explodeBtn.classList.toggle('ready', ready);
+  }
+
+  setCoop(coop: boolean): void {
+    this.root.querySelector<HTMLButtonElement>('#touch-help')!.hidden = !coop;
   }
 
   setHeavyReady(ready: boolean): void {
@@ -156,5 +171,6 @@ export class TouchControls {
     tapBtn('#touch-explode', () => {
       this.input.touch.explosionPressed = true;
     });
+    tapBtn('#touch-help', () => { this.input.touch.reviveHeld = true; }, () => { this.input.touch.reviveHeld = false; });
   }
 }

@@ -51,10 +51,11 @@ function wristPose(attack: AttackPose, style: HeavyStyle, t: number, combo: numb
   return blend(hit, rest, (t - contact) / (1 - contact));
 }
 
-export function weaponPose(attack: AttackPose, style: HeavyStyle, progress: number, combo: number, sway = 0, blocking = false, lean = 0) {
+export function weaponPose(attack: AttackPose, style: HeavyStyle, progress: number, combo: number,
+  sway = 0, blocking = false, lean = 0, shoulderU = .20) {
   // The shoulder is on the right flank of the potato drawing. This point is
   // in the torso band of PaperPuppet: lean affects it, foot/crown flex do not.
-  const u = .20, v = .40;
+  const u = shoulderU, v = .40;
   const shoulder = { x: 2.2 * (u + lean * v * v), y: 2.2 * (v - .5 - lean * u * v * .34) };
   const wrist = wristPose(attack, style, progress, combo, sway, blocking);
   const hand = { x: shoulder.x + wrist.x, y: shoulder.y + wrist.y };

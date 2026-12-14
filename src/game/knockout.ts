@@ -2,9 +2,9 @@ import type * as THREE from 'three';
 import type { PaperPuppet } from '../art/paperPuppet';
 import type { PotatoMood } from '../art/spriteFactory';
 import type { AudioManager } from '../audio/audioManager';
-import type { PaintedArena } from '../world/paintedArena';
 import type { VfxSystem } from './vfxSystem';
 import type { SfxId } from '../data/audioManifest';
+import { BOSS_KO, bossKnockoutPose } from './koTiming.ts';
 
 interface Performer {
   x: number;
@@ -14,6 +14,11 @@ interface Performer {
   group: THREE.Group;
   bodyMesh: THREE.Mesh;
   shadowMesh: THREE.Mesh;
+}
+
+interface KnockoutFloor {
+  bounds: { minX: number; maxX: number; maxZ: number };
+  backZ(x: number): number;
 }
 
 type Role =
@@ -31,7 +36,7 @@ export class Knockout {
   readonly actor: Performer;
   private readonly role: Role;
   private readonly direction: number;
-  private readonly arena: PaintedArena;
+  private readonly arena: KnockoutFloor;
   private time = 0;
   private readonly startX: number;
   private readonly startY: number;
@@ -39,7 +44,7 @@ export class Knockout {
   private readonly bodySize: number;
   private readonly weaponStart: { x: number; y: number; z: number; rotation: THREE.Euler; scale: THREE.Vector3 } | null;
 
-  constructor(actor: Performer, role: Role, direction: number, arena: PaintedArena) {
+  constructor(actor: Performer, role: Role, direction: number, arena: KnockoutFloor) {
     this.actor = actor;
     this.role = role;
     this.direction = direction;
@@ -93,29 +98,21 @@ export class Knockout {
     const a = this.actor;
 
     if (this.role.kind === 'boss') {
-      const stagger = progress(t, .09, .48);
-      const fall = progress(t, .43, .90);
-      const rebound = progress(t, .90, 1.23);
-      const fold = ease(progress(t, 1.23, 1.45));
-      const tilt = .22 * Math.sin(stagger * Math.PI * 2) + 1.37 * ease(fall);
-      const rotation = tilt + (this.role.rolls ? Math.PI * 2 * ease(fall) : 0);
-      const height = this.startY * (1 - fall * fall) + .32 * arc(fall) + .36 * arc(rebound);
-      const squash = 1 - .14 * ease(fall) - .34 * ease(progress(t, .87, .94)) + .23 * arc(rebound) - .22 * fold;
-      this.pose(height, this.bodySize * (.08 * stagger + .23 * ease(fall)), rotation, squash,
-        -.12 * Math.sin(stagger * Math.PI), Math.sin(stagger * Math.PI * 3));
+      const pose = bossKnockoutPose(t, this.role.rolls, this.startY);
+      this.pose(pose.height, this.bodySize * pose.travel, pose.angle, pose.squash, pose.lean, pose.stride);
 
-      if (crossed(.90)) {
+      if (crossed(BOSS_KO.land)) {
         audio.playSfx('hit_heavy', { gain: 1.05, pitchJitter: .03 });
         vfx.spawnShockwaveRing(a.x, a.z, '#ffe1a0', .5, this.bodySize * .85, .38);
         vfx.spawnHitBurst(a.x, 0, a.z, this.role.accent, 8);
       }
-      if (crossed(1.45)) {
+      if (crossed(BOSS_KO.burst)) {
         a.group.visible = false;
         a.shadowMesh.visible = false;
         audio.playSfx(this.role.outSound, { pitchJitter: .05 });
         vfx.spawnPaperBurst(a.x, .65, a.z, this.role.color, this.role.accent);
       }
-      return t >= 1.95;
+      return t >= BOSS_KO.end;
     }
 
     const flight = progress(t, .12, .75);

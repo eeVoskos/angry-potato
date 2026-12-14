@@ -8,7 +8,7 @@ Creative Commons Attribution 4.0 International license (CC BY 4.0):
 
   public/art/                 Game artwork
   public/audio/sfx/           Sound effects and wordless character vocals
-  public/audio/music/stages/  Stage music and boss arrangements
+  public/audio/music/stages/poolside-bbq-ambush/intro.mp3  Poolside film score
 
 These paths include all subdirectories. In a built copy of the game the
 paths are the same without the leading "public/".
@@ -24,10 +24,16 @@ Suggested attribution:
 
 Full license: https://creativecommons.org/licenses/by/4.0/legalcode
 
-Excluded: public/audio/music/menu_theme.mp3, public/audio/music/victory_fanfare.mp3
-and public/audio/music/game_over.mp3. These three ElevenLabs Music cues are
-included in the game and are not part of the CC BY or MIT grants.
+ElevenLabs Music recordings are included for playback in the game and are
+excluded from the CC BY and MIT grants: public/audio/music/menu_theme.mp3,
+public/audio/music/victory_fanfare.mp3, public/audio/music/game_over.mp3, and
+the trail.mp3 and boss.mp3 recordings in each public/audio/music/stages/
+subdirectory.
 https://elevenlabs.io/music-terms
+
+The ElevenLabs sound effects in public/audio/sfx/fighters/boss-*.mp3 and
+public/audio/sfx/fighters/crew-*.mp3 are also excluded from these grants.
+https://elevenlabs.io/terms-of-use
 
 The software, documentation and source score definitions use the MIT license.
 Third-party software and fonts retain their own licenses; see

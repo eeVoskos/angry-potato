@@ -1,28 +1,37 @@
 {
   "name": "angry-potato",
-  "version": "1.0.0",
+  "version": "0.1.0-20261214T102416Z",
   "license": "MIT",
   "private": true,
   "type": "module",
   "description": "Angry Potato: A Castle Crashers-inspired 2.5D Three.js hack-n-slash arena game",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run levels:check && tsc --noEmit && vite build",
     "test": "node --test tests/*.test.mjs",
+    "level:new": "node scripts/meat-levels.mjs new",
+    "levels:check": "node scripts/meat-levels.mjs check",
     "preview": "vite preview --host",
+    "desktop:mac": "npm run build && python3 scripts/package-desktop.py macos",
+    "desktop:win": "npm run build && python3 scripts/package-desktop.py windows",
     "deploy": "npm run build && wrangler deploy",
     "generate-audio": "node --env-file=.env.local scripts/generate-audio.mjs",
     "generate-fighter-sounds": "node --env-file=.env.local scripts/generate-fighter-sounds.mjs",
     "generate-stage-music": "python3 scripts/compose-stages.py"
   },
   "dependencies": {
-    "@elevenlabs/elevenlabs-js": "^2.79.0",
-    "three": "^0.174.0"
+    "@elevenlabs/elevenlabs-js": "^2.81.0",
+    "three": "^0.187.0"
   },
   "devDependencies": {
-    "@types/three": "^0.174.0",
-    "typescript": "^5.9.3",
-    "vite": "^6.4.6",
-    "wrangler": "4.169.1"
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "wrangler": "^4.171.1"
+  },
+  "allowScripts": {
+    "fsevents@2.3.3": true,
+    "workerd@1.20261203.1": true,
+    "esbuild@0.28.2": true
   }
 }

@@ -46,6 +46,13 @@ export function fitPainting(width: number, aspect: number, tiles: number, frame:
   return { height, repeats, centerY: top - height / 2 };
 }
 
+// A single landscape and floor plate is permanently registered to the
+// trail. Leave a little image below the front-most feet for camera shake.
+export function fitTrailPlate(width: number, aspect: number) {
+  const height = width / aspect;
+  return { height, centerY: -FRONT_Z * sin - 1 + height / 2 };
+}
+
 export class StageFloor {
   private samples: readonly number[];
   private repeat: boolean;

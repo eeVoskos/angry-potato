@@ -115,7 +115,7 @@ export class TrailBarriers {
     this.barriers.push({ x, kind, prop, posts, span });
   }
 
-  layout(floor: StageFloor, front: number): void {
+  layout(floor: Pick<StageFloor, 'backZ'>, front: number): void {
     for (const b of this.barriers) {
       const back = floor.backZ(b.x) - .45;
       b.posts.forEach((post, i) => {

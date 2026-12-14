@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import type { VeggieKind, WeaponId } from '../types';
 import { TOOL_ART } from './weaponPose';
 import { drawMobCostume, type MobPose } from './mobCostume';
+import { comicHero, comicTexture, comicVeggie } from './comicArt';
+import type { HeroId } from '../data/heroes';
 
 export type PotatoMood = 'grumpy' | 'angry' | 'furious' | 'hurt' | 'happy' | 'dazed';
 type VeggieVariant = MobPose;
-type PickupKind = 'butter' | 'popsicle';
 
-const INK = '#1b120e';
+export const INK = '#1b120e';
 const PAPER_RIM = '#fffdf7';
 const CHAR_SIZE = 512;
 const ITEM_SIZE = 256;
@@ -29,7 +30,7 @@ const veggieCanvasCache = new Map<string, HTMLCanvasElement>();
 const veggieTexCache = new Map<string, THREE.CanvasTexture>();
 const veggiePortraitCache = new Map<string, string>();
 
-const pickupTexCache = new Map<PickupKind, THREE.CanvasTexture>();
+let ketchupMaps: { bottle: THREE.CanvasTexture; ground: THREE.CanvasTexture } | undefined;
 const slashTexCache = new Map<string, THREE.CanvasTexture>();
 const popTexCache = new Map<string, THREE.CanvasTexture>();
 let shadowTexCache: THREE.CanvasTexture | null = null;
@@ -52,7 +53,7 @@ function createCanvas(width: number, height: number): [HTMLCanvasElement, Canvas
   return [canvas, ctx];
 }
 
-function makeTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
+export function makeTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -102,7 +103,7 @@ function colorToRgba(color: string, alpha: number): string {
  * a crisp hand-cut paper-sticker white rim around the composite silhouette,
  * and sandwiches optional translucent under-glow and over-effects cleanly.
  */
-function renderStickerSprite(
+export function renderStickerSprite(
   size: number,
   rimRadius: number,
   drawSolidArt: (ctx: CanvasRenderingContext2D) => void,
@@ -122,6 +123,8 @@ function renderStickerSprite(
     artCtx.fillRect(0, 0, size, size);
     artCtx.restore();
   }
+
+  if (!rimRadius && !options?.drawUnderGlow && !options?.drawOverEffects) return artCanvas;
 
   // Create solid cream-white paper silhouette mask from the opaque art
   const [maskCanvas, maskCtx] = createCanvas(size, size);
@@ -179,7 +182,7 @@ function fillAndStroke(
   ctx.stroke();
 }
 
-function drawCelBody(
+export function drawCelBody(
   ctx: CanvasRenderingContext2D,
   tracePath: (c: CanvasRenderingContext2D) => void,
   opts: {
@@ -247,7 +250,7 @@ function drawCelBody(
   ctx.restore();
 }
 
-function drawBoot(
+export function drawBoot(
   ctx: CanvasRenderingContext2D,
   x: number,
   footBottomY: number,
@@ -306,7 +309,7 @@ function drawBoot(
   ctx.restore();
 }
 
-function drawFist(
+export function drawFist(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -662,7 +665,7 @@ function drawFlowingCape(
 // ============================================================================
 // 1. HERO: ANGRY POTATO
 // ============================================================================
-function tracePotatoBody(ctx: CanvasRenderingContext2D): void {
+export function tracePotatoBody(ctx: CanvasRenderingContext2D): void {
   // Organic lumpy russet potato silhouette, wider near bottom, facing right
   ctx.beginPath();
   ctx.moveTo(246, 134);
@@ -713,7 +716,7 @@ function drawPotatoSteamPuffs(ctx: CanvasRenderingContext2D): void {
   drawPuff(368, 86, -1);
 }
 
-function drawPotatoFuriousFlames(ctx: CanvasRenderingContext2D): void {
+export function drawPotatoFuriousFlames(ctx: CanvasRenderingContext2D): void {
   const drawFlameLayer = (scale: number, offsetY: number, fill: string, strokeWidth: number) => {
     ctx.save();
     ctx.translate(256, 295 + offsetY);
@@ -815,7 +818,7 @@ function drawSwimGoggles(ctx: CanvasRenderingContext2D): void {
   ctx.restore();
 }
 
-function drawPotatoFace(ctx: CanvasRenderingContext2D, mood: PotatoMood): void {
+export function drawPotatoFace(ctx: CanvasRenderingContext2D, mood: PotatoMood): void {
   // Face sits slightly right-of-center so Potato unmistakably looks RIGHT
   const leftEyeX = 242;
   const rightEyeX = 326;
@@ -1135,6 +1138,27 @@ function drawPotatoFace(ctx: CanvasRenderingContext2D, mood: PotatoMood): void {
   }
 }
 
+export function drawPotatoSkin(c: CanvasRenderingContext2D, isFurious = false): void {
+  c.fillStyle = isFurious ? 'rgba(128, 52, 16, 0.42)' : 'rgba(122, 74, 34, 0.42)';
+  const spots: Array<[number, number, number, number]> = [
+    [168, 222, 10, 7], [154, 294, 8, 6], [194, 396, 12, 8], [356, 368, 9, 6],
+    [244, 424, 11, 7], [348, 212, 7, 5], [184, 348, 7, 5],
+  ];
+  for (const [sx, sy, rx, ry] of spots) {
+    c.beginPath();
+    c.ellipse(sx, sy, rx, ry, -0.25, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.strokeStyle = isFurious ? 'rgba(116, 44, 12, 0.5)' : 'rgba(110, 64, 28, 0.5)';
+  c.lineWidth = 5;
+  c.beginPath();
+  c.arc(174, 260, 12, 0.2, 1.8);
+  c.stroke();
+  c.beginPath();
+  c.arc(334, 404, 11, 1.3, 2.7);
+  c.stroke();
+}
+
 function renderPotatoCanvas(mood: PotatoMood): HTMLCanvasElement {
   const cached = potatoCanvasCache.get(mood);
   if (cached) return cached;
@@ -1172,33 +1196,7 @@ function renderPotatoCanvas(mood: PotatoMood): HTMLCanvasElement {
         shadowOffsetY: -26,
         highlight: { x: 312, y: 192, rx: 38, ry: 18, rot: 0.42, color: 'rgba(255, 246, 224, 0.48)' },
         lineWidth: 13,
-        drawDetails: (c) => {
-          // Subtle warm potato skin spots & tiny dimple arcs
-          c.fillStyle = isFurious ? 'rgba(128, 52, 16, 0.42)' : 'rgba(122, 74, 34, 0.42)';
-          const spots: Array<[number, number, number, number]> = [
-            [168, 222, 10, 7],
-            [154, 294, 8, 6],
-            [194, 396, 12, 8],
-            [356, 368, 9, 6],
-            [244, 424, 11, 7],
-            [348, 212, 7, 5],
-            [184, 348, 7, 5],
-          ];
-          for (const [sx, sy, rx, ry] of spots) {
-            c.beginPath();
-            c.ellipse(sx, sy, rx, ry, -0.25, 0, Math.PI * 2);
-            c.fill();
-          }
-          // Tiny curved potato-eye dimples
-          c.strokeStyle = isFurious ? 'rgba(116, 44, 12, 0.5)' : 'rgba(110, 64, 28, 0.5)';
-          c.lineWidth = 5;
-          c.beginPath();
-          c.arc(174, 260, 12, 0.2, 1.8);
-          c.stroke();
-          c.beginPath();
-          c.arc(334, 404, 11, 1.3, 2.7);
-          c.stroke();
-        },
+        drawDetails: (c) => drawPotatoSkin(c, isFurious),
       });
 
       // 5. Mood headwear / head effects
@@ -1247,6 +1245,8 @@ function renderPotatoCanvas(mood: PotatoMood): HTMLCanvasElement {
 }
 
 export function createPotatoTexture(mood: PotatoMood): THREE.CanvasTexture {
+  const comic = createComicHeroTexture('angry', mood);
+  if (comic) return comic;
   const cached = potatoTexCache.get(mood);
   if (cached) return cached;
   const tex = makeTexture(renderPotatoCanvas(mood));
@@ -1254,10 +1254,35 @@ export function createPotatoTexture(mood: PotatoMood): THREE.CanvasTexture {
   return tex;
 }
 
+const furiousComicBodies = new Map<string, THREE.CanvasTexture>();
+
+export function createComicHeroTexture(hero: HeroId, mood: PotatoMood, frame?: number): THREE.CanvasTexture | undefined {
+  const index = mood === 'hurt' || mood === 'dazed' ? 6 : mood === 'happy' ? 7 :
+    frame ?? (mood === 'angry' || mood === 'furious' ? 4 : 0);
+  const art = comicHero(hero, index);
+  if (!art) return undefined;
+  if (mood !== 'furious') {
+    const texture = comicTexture(art);
+    texture.userData.comicHero = hero;
+    return texture;
+  }
+  const key = `${hero}/${index}`;
+  let texture = furiousComicBodies.get(key);
+  if (!texture) {
+    const [canvas, context] = createCanvas(CHAR_SIZE, CHAR_SIZE);
+    drawPotatoFuriousFlames(context);
+    context.drawImage(art, 0, 0, CHAR_SIZE, CHAR_SIZE);
+    texture = makeTexture(canvas);
+    texture.userData.comicHero = hero;
+    furiousComicBodies.set(key, texture);
+  }
+  return texture;
+}
+
 export function getPotatoPortraitDataUrl(mood: PotatoMood): string {
   const cached = potatoPortraitCache.get(mood);
   if (cached) return cached;
-  const url = canvasToPortraitUrl(renderPotatoCanvas(mood), 256);
+  const url = canvasToPortraitUrl(createPotatoTexture(mood).image, 256);
   potatoPortraitCache.set(mood, url);
   return url;
 }
@@ -1269,53 +1294,44 @@ function renderWeaponCanvas(weaponId: WeaponId): HTMLCanvasElement {
   const cached = weaponCanvasCache.get(weaponId);
   if (cached) return cached;
 
-  const canvas = renderStickerSprite(TOOL_ART.pixels, 5, (ctx) => {
+  const canvas = renderStickerSprite(TOOL_ART.pixels, 0, (ctx) => {
     ctx.save();
     // The palm anchor is partway down the painted wrap in this local space.
     ctx.translate(TOOL_ART.originX, TOOL_ART.originY);
     ctx.rotate(TOOL_ART.rotation);
 
     if (weaponId === 'sword') {
-      // Broad gleaming silver medieval knight blade pointing straight up in local space
+      // Inked tin blade, with two flat bevels and a broken print on the guard.
       ctx.beginPath();
-      ctx.moveTo(-19, -22);
-      ctx.lineTo(-17, -148);
-      ctx.lineTo(0, -184);
-      ctx.lineTo(17, -148);
-      ctx.lineTo(19, -22);
+      ctx.moveTo(-21, -22);
+      ctx.lineTo(-19, -146);
+      ctx.lineTo(2, -184);
+      ctx.lineTo(19, -143);
+      ctx.lineTo(20, -22);
       ctx.closePath();
-      ctx.fillStyle = '#e7eff7';
+      ctx.fillStyle = '#ccd1bc';
       ctx.fill();
 
       ctx.save();
       ctx.clip();
-      // Left shaded steel bevel
-      ctx.fillStyle = '#9db3c9';
+      ctx.fillStyle = '#63858b';
       ctx.fillRect(-24, -190, 24, 175);
-      // Center ridge gleam
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, -178, 7, 155);
-      // Diagonal metallic sheen bar
-      ctx.fillStyle = 'rgba(255,255,255,0.65)';
-      ctx.beginPath();
-      ctx.moveTo(-24, -90);
-      ctx.lineTo(24, -124);
-      ctx.lineTo(24, -104);
-      ctx.lineTo(-24, -70);
-      ctx.closePath();
-      ctx.fill();
       ctx.restore();
 
       ctx.lineWidth = 7;
       ctx.strokeStyle = INK;
       ctx.stroke();
 
-      // Center fuller line
+      // A short parallel scratch where the inked bevel meets the flat.
       ctx.beginPath();
-      ctx.moveTo(0, -158);
-      ctx.lineTo(0, -28);
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = '#6f879e';
+      ctx.moveTo(0, -157);
+      ctx.lineTo(0, -36);
+      ctx.moveTo(-10, -52);
+      ctx.lineTo(-3, -64);
+      ctx.moveTo(-10, -62);
+      ctx.lineTo(-3, -74);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#394858';
       ctx.stroke();
 
       // Leather-wrapped grip
@@ -1332,84 +1348,42 @@ function renderWeaponCanvas(weaponId: WeaponId): HTMLCanvasElement {
         ctx.stroke();
       }
 
-      // Ornate gold crossguard
+      // A stout, slightly uneven brass stop.
       ctx.beginPath();
-      ctx.moveTo(-40, -16);
-      ctx.quadraticCurveTo(-44, -30, -24, -27);
-      ctx.lineTo(24, -27);
-      ctx.quadraticCurveTo(44, -30, 40, -16);
-      ctx.quadraticCurveTo(36, -6, 18, -10);
-      ctx.lineTo(-18, -10);
-      ctx.quadraticCurveTo(-36, -6, -40, -16);
+      ctx.moveTo(-41, -24);
+      ctx.lineTo(-27, -30);
+      ctx.lineTo(26, -27);
+      ctx.lineTo(39, -24);
+      ctx.lineTo(34, -10);
+      ctx.lineTo(-35, -9);
       ctx.closePath();
-      fillAndStroke(ctx, '#ffca2c', 7);
+      fillAndStroke(ctx, '#dc9e4b', 7);
 
-      // Gold pommel with sparkling blue gem
       ctx.beginPath();
-      ctx.arc(0, 46, 16, 0, Math.PI * 2);
-      fillAndStroke(ctx, '#ffca2c', 7);
-      ctx.beginPath();
-      ctx.arc(0, 46, 9, 0, Math.PI * 2);
-      fillAndStroke(ctx, '#5bc0eb', 4.5);
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(3, 43, 3, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.roundRect(-12, 39, 24, 14, 3);
+      fillAndStroke(ctx, '#b8753a', 6);
     } else if (weaponId === 'bat') {
-      // Chunky cartoon metal spikes jutting from the bat barrel
-      const drawSpike = (sx: number, sy: number, rot: number, len: number) => {
-        ctx.save();
-        ctx.translate(sx, sy);
-        ctx.rotate(rot);
-        ctx.beginPath();
-        ctx.moveTo(-10, 0);
-        ctx.lineTo(0, -len);
-        ctx.lineTo(10, 0);
-        ctx.closePath();
-        ctx.fillStyle = '#dfe8f0';
-        ctx.fill();
-        ctx.save();
-        ctx.clip();
-        ctx.fillStyle = '#8d9fb0';
-        ctx.fillRect(-12, -len, 12, len + 2);
-        ctx.restore();
-        ctx.lineWidth = 6.5;
-        ctx.strokeStyle = INK;
-        ctx.stroke();
-        ctx.restore();
-      };
-
-      drawSpike(-20, -138, -1.18, 30);
-      drawSpike(20, -148, 1.15, 32);
-      drawSpike(0, -172, 0, 28);
-
-      // Tapered wooden baseball bat silhouette
+      // Plain sandlot slugger with a broad, scuffed, flat-ink barrel.
       ctx.beginPath();
-      ctx.moveTo(-9, 44);
-      ctx.lineTo(-9, 10);
-      ctx.quadraticCurveTo(-13, -45, -24, -124);
-      ctx.bezierCurveTo(-28, -166, -16, -180, 0, -180);
-      ctx.bezierCurveTo(16, -180, 28, -166, 24, -124);
-      ctx.quadraticCurveTo(13, -45, 9, 10);
-      ctx.lineTo(9, 44);
+      ctx.moveTo(-9, 43);
+      ctx.lineTo(-10, 3);
+      ctx.quadraticCurveTo(-14, -56, -28, -132);
+      ctx.quadraticCurveTo(-33, -170, -20, -184);
+      ctx.quadraticCurveTo(3, -195, 22, -183);
+      ctx.quadraticCurveTo(34, -177, 27, -136);
+      ctx.quadraticCurveTo(15, -51, 9, 7);
+      ctx.lineTo(9, 43);
       ctx.closePath();
-      ctx.fillStyle = '#e5a35d';
+      ctx.fillStyle = '#dfa759';
       ctx.fill();
 
       ctx.save();
       ctx.clip();
-      // Left wood cel-shadow
-      ctx.fillStyle = '#b9712f';
+      ctx.fillStyle = '#af713e';
       ctx.fillRect(-35, -185, 30, 235);
-      // Bright glossy highlight
-      ctx.fillStyle = '#fae0b8';
-      ctx.beginPath();
-      ctx.ellipse(9, -118, 6, 48, 0.05, 0, Math.PI * 2);
-      ctx.fill();
-      // Red athletic grip tape on handle
-      ctx.fillStyle = '#e63946';
+      ctx.fillStyle = '#c65140';
       ctx.fillRect(-16, -24, 32, 72);
-      ctx.strokeStyle = '#9e1924';
+      ctx.strokeStyle = '#833f36';
       ctx.lineWidth = 4;
       for (let gy = -18; gy <= 38; gy += 11) {
         ctx.beginPath();
@@ -1428,9 +1402,13 @@ function renderWeaponCanvas(weaponId: WeaponId): HTMLCanvasElement {
       ctx.ellipse(0, 48, 15, 9, 0, 0, Math.PI * 2);
       fillAndStroke(ctx, '#c77f39', 7);
 
-      // Shiny cartoon gold stars on barrel!
-      drawStar(ctx, 2, -134, 15, 7, 5, '#ffd166', INK, 4.5);
-      drawStar(ctx, -4, -92, 11, 5, 5, '#ffbe0b', INK, 4);
+      ctx.strokeStyle = '#805239';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(-14, -169); ctx.quadraticCurveTo(-6, -151, -9, -125);
+      ctx.moveTo(12, -161); ctx.quadraticCurveTo(19, -143, 11, -114);
+      ctx.moveTo(5, -101); ctx.lineTo(1, -81);
+      ctx.stroke();
     } else if (weaponId === 'axe') {
       // Sturdy dark wooden battle-axe handle
       ctx.beginPath();
@@ -1442,7 +1420,7 @@ function renderWeaponCanvas(weaponId: WeaponId): HTMLCanvasElement {
       ctx.fillStyle = '#472816';
       ctx.fillRect(-12, -166, 10, 220);
       // Red cloth grip wrap
-      ctx.fillStyle = '#e63946';
+      ctx.fillStyle = '#c65140';
       ctx.fillRect(-12, -12, 24, 48);
       ctx.restore();
       ctx.lineWidth = 7;
@@ -1465,21 +1443,18 @@ function renderWeaponCanvas(weaponId: WeaponId): HTMLCanvasElement {
         ctx.quadraticCurveTo(32, -80, 8, -92);
         ctx.closePath();
 
-        ctx.fillStyle = '#cfdbe6';
+        ctx.fillStyle = '#a3b6b2';
         ctx.fill();
 
         ctx.save();
         ctx.clip();
-        // Darker inner iron
-        ctx.fillStyle = '#7e93a8';
+        // Two screen-printed metal tones, with a muted edge.
+        ctx.fillStyle = '#61777d';
         ctx.fillRect(0, -176, 34, 130);
-        // Razor-bright outer crescent edge
-        ctx.beginPath();
-        ctx.moveTo(52, -166);
-        ctx.bezierCurveTo(72, -128, 70, -82, 48, -54);
+        const edge = new Path2D('M52 -166C72 -128 70 -82 48 -54');
         ctx.lineWidth = 13;
-        ctx.strokeStyle = '#ffffff';
-        ctx.stroke();
+        ctx.strokeStyle = '#d6d7bd';
+        ctx.stroke(edge);
         ctx.restore();
 
         ctx.lineWidth = 7;
@@ -1497,34 +1472,17 @@ function renderWeaponCanvas(weaponId: WeaponId): HTMLCanvasElement {
       ctx.lineTo(0, -184);
       ctx.lineTo(12, -148);
       ctx.closePath();
-      fillAndStroke(ctx, '#dfe8f0', 7);
+      fillAndStroke(ctx, '#a3b6b2', 7);
 
-      // Bold crimson & iron center collar
+      // Inked iron binding and one large red pin.
       ctx.beginPath();
       ctx.roundRect(-18, -146, 36, 56, 8);
-      fillAndStroke(ctx, '#4f5d6b', 7);
+      fillAndStroke(ctx, '#40535c', 7);
       ctx.beginPath();
       ctx.arc(0, -118, 10, 0, Math.PI * 2);
-      fillAndStroke(ctx, '#e63946', 4.5);
+      fillAndStroke(ctx, '#c65140', 4.5);
     } else if (weaponId === 'mace') {
-      // Fluttering purple ribbon tails near handle grip
-      ctx.beginPath();
-      ctx.moveTo(-8, 6);
-      ctx.quadraticCurveTo(-28, 12, -34, 32);
-      ctx.lineTo(-20, 31);
-      ctx.quadraticCurveTo(-17, 18, -4, 16);
-      ctx.closePath();
-      fillAndStroke(ctx, '#9b5de5', 6);
-
-      ctx.beginPath();
-      ctx.moveTo(-6, 12);
-      ctx.quadraticCurveTo(-18, 30, -16, 48);
-      ctx.lineTo(-7, 40);
-      ctx.quadraticCurveTo(-9, 26, 0, 18);
-      ctx.closePath();
-      fillAndStroke(ctx, '#7b2cbf', 6);
-
-      // Sturdy handle wrapped with purple ribbon
+      // Plum cloth around a dark handle.
       ctx.beginPath();
       ctx.roundRect(-10, -96, 20, 146, 8);
       ctx.fillStyle = '#6c4730';
@@ -1534,7 +1492,7 @@ function renderWeaponCanvas(weaponId: WeaponId): HTMLCanvasElement {
       ctx.fillStyle = '#482d1d';
       ctx.fillRect(-12, -98, 10, 152);
       // Purple ribbon criss-cross wraps
-      ctx.fillStyle = '#9b5de5';
+      ctx.fillStyle = '#966987';
       for (const ry of [-44, -24, -4, 16]) {
         ctx.fillRect(-12, ry, 24, 11);
       }
@@ -1546,12 +1504,12 @@ function renderWeaponCanvas(weaponId: WeaponId): HTMLCanvasElement {
       // Iron collar & pommel
       ctx.beginPath();
       ctx.roundRect(-16, -98, 32, 16, 6);
-      fillAndStroke(ctx, '#8b99a8', 6.5);
+      fillAndStroke(ctx, '#77667b', 6.5);
       ctx.beginPath();
       ctx.arc(0, 50, 14, 0, Math.PI * 2);
-      fillAndStroke(ctx, '#8b99a8', 6.5);
+      fillAndStroke(ctx, '#77667b', 6.5);
 
-      // Spiked iron ball head!
+      // Cast teeth frame an angular plum iron head.
       const headY = -132;
       const headR = 36;
       const spikeAngles = [0, 0.78, 1.57, 2.36, 3.14, 3.92, 4.71, 5.5];
@@ -1564,34 +1522,24 @@ function renderWeaponCanvas(weaponId: WeaponId): HTMLCanvasElement {
         ctx.lineTo(0, -headR - 26);
         ctx.lineTo(10, -headR + 6);
         ctx.closePath();
-        fillAndStroke(ctx, '#cfd9e3', 6);
+        fillAndStroke(ctx, '#b7b2b1', 6);
         ctx.restore();
       }
 
-      // Main dark iron sphere
-      ctx.beginPath();
-      ctx.arc(0, headY, headR, 0, Math.PI * 2);
-      ctx.fillStyle = '#5c6675';
-      ctx.fill();
-      ctx.save();
-      ctx.clip();
-      ctx.fillStyle = '#363d48';
-      ctx.beginPath();
-      ctx.arc(-14, headY + 14, headR * 0.95, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.45)';
-      ctx.beginPath();
-      ctx.ellipse(12, headY - 14, 13, 8, -0.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      const head = new Path2D('M0 -169L26 -158L38 -132L27 -108L-1 -95L-27 -106L-38 -135L-25 -158Z');
+      const facets = new Path2D('M0 -169L-25 -158L-38 -135L-27 -106L-1 -95L12 -115L-13 -138Z');
+      ctx.fillStyle = '#7f6a86';
+      ctx.fill(head);
+      ctx.fillStyle = '#4e445b';
+      ctx.fill(facets);
       ctx.lineWidth = 7.5;
       ctx.strokeStyle = INK;
-      ctx.stroke();
+      ctx.stroke(head);
 
-      // Center front spike rivet
+      // One light print on the central rivet.
       ctx.beginPath();
       ctx.arc(6, headY - 4, 10, 0, Math.PI * 2);
-      fillAndStroke(ctx, '#dce6f0', 5.5);
+      fillAndStroke(ctx, '#c6bbb0', 5.5);
     } else if (weaponId === 'hammer') {
       // Thick mega hardwood handle
       ctx.beginPath();
@@ -1616,27 +1564,30 @@ function renderWeaponCanvas(weaponId: WeaponId): HTMLCanvasElement {
       ctx.roundRect(-18, 44, 36, 16, 7);
       fillAndStroke(ctx, '#ffbe0b', 7);
 
-      // COLOSSAL golden-steel war mallet head!
+      // Foundry mallet; flat iron and ochre end caps.
       ctx.beginPath();
-      ctx.roundRect(-58, -166, 116, 72, 15);
-      ctx.fillStyle = '#9aa8b8';
+      ctx.moveTo(-58, -150);
+      ctx.lineTo(-48, -165);
+      ctx.lineTo(51, -165);
+      ctx.lineTo(60, -152);
+      ctx.lineTo(58, -107);
+      ctx.lineTo(48, -95);
+      ctx.lineTo(-48, -97);
+      ctx.lineTo(-58, -110);
+      ctx.closePath();
+      ctx.fillStyle = '#738780';
       ctx.fill();
 
       ctx.save();
       ctx.clip();
-      // Cel-shadow along bottom of hammer head
-      ctx.fillStyle = '#687687';
+      ctx.fillStyle = '#485d60';
       ctx.fillRect(-60, -120, 120, 32);
-      // Golden steel striking endcaps
-      ctx.fillStyle = '#ffbe0b';
+      ctx.fillStyle = '#dfa951';
       ctx.fillRect(-60, -168, 22, 76);
       ctx.fillRect(38, -168, 22, 76);
-      ctx.fillStyle = '#d98c00';
+      ctx.fillStyle = '#ab6e39';
       ctx.fillRect(-60, -120, 22, 32);
       ctx.fillRect(38, -120, 22, 32);
-      // Bright glossy metallic top sheen
-      ctx.fillStyle = 'rgba(255, 255, 245, 0.58)';
-      ctx.fillRect(-54, -160, 108, 13);
       ctx.restore();
 
       // Outer ink outline + vertical divider lines for gold endcaps
@@ -1651,13 +1602,12 @@ function renderWeaponCanvas(weaponId: WeaponId): HTMLCanvasElement {
       ctx.lineTo(38, -94);
       ctx.stroke();
 
-      // Top crown finial bolt
+      // Squared pin stamped into the top.
       ctx.beginPath();
       ctx.roundRect(-16, -178, 32, 13, 6);
-      fillAndStroke(ctx, '#ffbe0b', 6.5);
+      fillAndStroke(ctx, '#b67b40', 6.5);
 
-      // Iconic bold golden star emblem on the hammer face!
-      drawStar(ctx, 0, -130, 23, 10.5, 5, '#ffd13b', INK, 5.5);
+      drawStar(ctx, 0, -130, 22, 10, 5, '#e2ab5a', INK, 5.5);
     }
 
     ctx.restore();
@@ -1675,12 +1625,14 @@ export function createWeaponTexture(weaponId: WeaponId): THREE.CanvasTexture {
   return tex;
 }
 
-let weaponHand: THREE.CanvasTexture | undefined;
-export function createWeaponHand(): THREE.CanvasTexture {
+const weaponHands = new Map<string, THREE.CanvasTexture>();
+export function createWeaponHand(color = '#dba069', shadow = '#995f3d'): THREE.CanvasTexture {
+  const key = `${color}/${shadow}`;
+  let weaponHand = weaponHands.get(key);
   if (!weaponHand) {
-    const canvas = renderStickerSprite(96, 3, c => {
-      drawFist(c, 48, 48, 31, '#dba069', '#995f3d', { lineWidth: 5, mirrorThumb: true });
-      c.strokeStyle = '#76452e';
+    const canvas = renderStickerSprite(96, 0, c => {
+      drawFist(c, 48, 48, 33, color, shadow, { lineWidth: 6, mirrorThumb: true });
+      c.strokeStyle = shadow;
       c.lineWidth = 3;
       for (const x of [52, 61]) {
         c.beginPath();
@@ -1688,21 +1640,25 @@ export function createWeaponHand(): THREE.CanvasTexture {
       }
     });
     weaponHand = makeTexture(canvas);
+    weaponHands.set(key, weaponHand);
   }
   return weaponHand;
 }
 
-let weaponArm: THREE.CanvasTexture | undefined;
-export function createWeaponArm(): THREE.CanvasTexture {
+const weaponArms = new Map<string, THREE.CanvasTexture>();
+export function createWeaponArm(color = '#b97f4f', shadow = '#996a49'): THREE.CanvasTexture {
+  const key = `${color}/${shadow}`;
+  let weaponArm = weaponArms.get(key);
   if (!weaponArm) {
     const [canvas, c] = createCanvas(96, 48);
     c.beginPath();
     c.roundRect(2, 4, 92, 40, 20);
-    fillAndStroke(c, '#b97f4f', 4);
-    c.strokeStyle = '#e8b077';
+    fillAndStroke(c, color, 4);
+    c.strokeStyle = shadow;
     c.lineWidth = 4;
-    c.beginPath(); c.moveTo(23, 13); c.lineTo(73, 13); c.stroke();
+    c.beginPath(); c.moveTo(21, 33); c.lineTo(75, 33); c.stroke();
     weaponArm = makeTexture(canvas);
+    weaponArms.set(key, weaponArm);
   }
   return weaponArm;
 }
@@ -1716,106 +1672,39 @@ export function getWeaponIconDataUrl(weaponId: WeaponId): string {
 }
 
 // ============================================================================
-// 3. SHIELD: SHINY SILVER KITCHEN POT-LID WITH WOODEN KNOB
+// 3. SHIELD: INKED ENAMEL POT LID WITH A WOODEN KNOB
 // ============================================================================
 export function createShieldTexture(): THREE.CanvasTexture {
   if (shieldTexCache) return shieldTexCache;
 
-  const canvas = renderStickerSprite(ITEM_SIZE, 5, (ctx) => {
-    const cx = 128;
-    const cy = 128;
-    const r = 98;
-
-    // Outer rolled silver lid rim
+  const canvas = renderStickerSprite(ITEM_SIZE, 0, (ctx) => {
     ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fillStyle = '#c4d2e0';
-    ctx.fill();
-
+    ctx.ellipse(128, 128, 98, 96, -.10, 0, Math.PI * 2);
+    fillAndStroke(ctx, '#4b6668', 9);
+    ctx.beginPath();
+    ctx.ellipse(126, 125, 85, 83, -.11, 0, Math.PI * 2);
+    fillAndStroke(ctx, '#84a597', 4);
     ctx.save();
     ctx.clip();
-    // Main gleaming domed silver surface
-    ctx.beginPath();
-    ctx.arc(cx, cy, r - 12, 0, Math.PI * 2);
-    ctx.fillStyle = '#e4edf5';
-    ctx.fill();
-
-    // Cel shadow crescent lower-left
-    ctx.fillStyle = '#9bb0c4';
-    ctx.beginPath();
-    ctx.arc(cx - 24, cy + 28, r * 0.92, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#e4edf5';
-    ctx.beginPath();
-    ctx.arc(cx + 10, cy - 10, r * 0.82, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Diagonal shiny metallic reflection bands
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-    ctx.beginPath();
-    ctx.moveTo(cx - 56, cy - 110);
-    ctx.lineTo(cx - 8, cy - 110);
-    ctx.lineTo(cx - 110, cy + 20);
-    ctx.lineTo(cx - 110, cy - 34);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(cx + 20, cy - 110);
-    ctx.lineTo(cx + 42, cy - 110);
-    ctx.lineTo(cx - 88, cy + 72);
-    ctx.lineTo(cx - 110, cy + 72);
-    ctx.closePath();
-    ctx.fill();
+    ctx.fillStyle = '#567e77';
+    ctx.fill(new Path2D('M25 165Q95 190 182 131L230 145L224 224L38 224Z'));
     ctx.restore();
-
-    // Lid rim inner groove
     ctx.beginPath();
-    ctx.arc(cx, cy, r - 14, 0, Math.PI * 2);
-    ctx.lineWidth = 4.5;
-    ctx.strokeStyle = '#6f8499';
+    ctx.moveTo(76, 80); ctx.lineTo(85, 71);
+    ctx.moveTo(81, 91); ctx.lineTo(99, 73);
+    ctx.moveTo(176, 162); ctx.lineTo(191, 145);
+    ctx.strokeStyle = '#476664';
+    ctx.lineWidth = 4;
     ctx.stroke();
 
-    // Outer thick dark ink outline
     ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.lineWidth = 8.5;
-    ctx.strokeStyle = INK;
+    ctx.arc(129, 127, 27, 0, Math.PI * 2);
+    fillAndStroke(ctx, '#b88751', 7);
+    ctx.beginPath();
+    ctx.moveTo(118, 133); ctx.lineTo(136, 119);
+    ctx.strokeStyle = '#754f38';
+    ctx.lineWidth = 5;
     ctx.stroke();
-
-    // Metallic washer plate under center knob
-    ctx.beginPath();
-    ctx.arc(cx, cy, 34, 0, Math.PI * 2);
-    fillAndStroke(ctx, '#9fb2c4', 6);
-
-    // Cute chunky round wooden handle knob in the center!
-    ctx.beginPath();
-    ctx.arc(cx + 3, cy + 3, 25, 0, Math.PI * 2);
-    ctx.fillStyle = '#c8803c';
-    ctx.fill();
-    ctx.save();
-    ctx.clip();
-    ctx.fillStyle = '#8c501e';
-    ctx.beginPath();
-    ctx.arc(cx - 7, cy + 12, 24, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255, 246, 224, 0.55)';
-    ctx.beginPath();
-    ctx.ellipse(cx + 10, cy - 6, 8, 5, -0.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-
-    // Little screw center dot
-    ctx.beginPath();
-    ctx.arc(cx + 3, cy + 3, 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = '#522c0d';
-    ctx.fill();
-
-    // Crisp shine sparkle on top-right rim
-    drawSparkle(ctx, cx + 58, cy - 58, 14, '#ffffff');
   });
 
   shieldTexCache = makeTexture(canvas);
@@ -2364,7 +2253,11 @@ function drawParsnip(ctx: CanvasRenderingContext2D, isBoss: boolean, variant: Ve
   drawFist(ctx, 358, 322 + armLift, 26, '#f3e5c3', '#cbb381', { mirrorThumb: true });
 
   if (isBoss) {
-    drawCrown(ctx, 256, 146, 134, 68, { gemColor: '#38b000' });
+    const hat = new Path2D('M141 177Q130 157 137 108Q174 134 204 125Q231 89 256 76Q280 91 310 125Q341 134 378 108Q386 152 368 177Q304 198 256 181Q197 198 141 177Z');
+    ctx.fillStyle = '#38475e'; ctx.fill(hat);
+    ctx.strokeStyle = INK; ctx.lineWidth = 10; ctx.stroke(hat);
+    ctx.strokeStyle = '#f0bb65'; ctx.lineWidth = 6;
+    ctx.stroke(new Path2D('M149 165Q198 181 256 170Q318 180 363 164'));
   }
 
   drawVeggieFace(ctx, {
@@ -2405,11 +2298,6 @@ function drawOnion(ctx: CanvasRenderingContext2D, isBoss: boolean, variant: Vegg
 
   drawSprout(246, 126, 1, isBoss ? 96 : 80);
   drawSprout(266, 128, -1, isBoss ? 86 : 66);
-
-  // Boss layered onion-petal crown flaring at top!
-  if (isBoss) {
-    drawCrown(ctx, 256, 146, 146, 74, { gemColor: '#b5179e', goldColor: '#ffbe0b' });
-  }
 
   drawBoot(ctx, 206, 485, { color: '#5c1f49', soleColor: '#330f28', width: 68, height: 42 });
   drawBoot(ctx, 304, 485, { color: '#75295e', soleColor: '#330f28', width: 70, height: 42 });
@@ -3206,9 +3094,13 @@ function drawCelery(ctx: CanvasRenderingContext2D, isBoss: boolean, variant: Veg
     },
   });
 
-  // Boss villain crown, gold cape clasp, and hilarious "VIP" waterpark badge + whistle!
+  // Visor, cape clasp and waterpark VIP badge.
   if (isBoss) {
-    drawCrown(ctx, 256, 152, 138, 64, { gemColor: '#7209b7', goldColor: '#ffbe0b' });
+    const visor = new Path2D('M168 155Q248 109 342 144L355 159Q318 171 297 171Q225 153 171 178Z');
+    ctx.fillStyle = '#dc6653'; ctx.fill(visor);
+    ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.stroke(visor);
+    ctx.strokeStyle = '#f8cd8f'; ctx.lineWidth = 5;
+    ctx.stroke(new Path2D('M184 155Q254 126 326 147'));
 
     // Cyan waterpark VIP lanyard draped around neck/chest
     ctx.save();
@@ -3275,8 +3167,12 @@ function drawCelery(ctx: CanvasRenderingContext2D, isBoss: boolean, variant: Veg
   }
 }
 
-function renderVeggieCanvas(kind: VeggieKind, isBoss: boolean, variant: VeggieVariant): HTMLCanvasElement {
-  const key = `${kind}_${isBoss ? 'boss' : 'mob'}_${variant}`;
+type CarrotCostume = Parameters<typeof drawMobCostume>[3];
+
+function renderVeggieCanvas(kind: VeggieKind, isBoss: boolean, variant: VeggieVariant, costume?: CarrotCostume): HTMLCanvasElement {
+  const comic = comicVeggie(kind, isBoss, variant, costume);
+  if (comic) return comic;
+  const key = `${kind}_${isBoss ? 'boss' : 'mob'}_${variant}_${costume ?? ''}`;
   const cached = veggieCanvasCache.get(key);
   if (cached) return cached;
 
@@ -3337,7 +3233,7 @@ function renderVeggieCanvas(kind: VeggieKind, isBoss: boolean, variant: VeggieVa
           drawCelery(ctx, isBoss, variant);
           break;
       }
-      if (!isBoss) drawMobCostume(ctx, kind, variant);
+      if (!isBoss || costume) drawMobCostume(ctx, kind, variant, costume);
 
       if (variant === 'hurt') {
         drawDizzyStars(ctx, 256, 86);
@@ -3356,195 +3252,109 @@ function renderVeggieCanvas(kind: VeggieKind, isBoss: boolean, variant: VeggieVa
 export function createVeggieTexture(
   kind: VeggieKind,
   isBoss: boolean,
-  variant: VeggieVariant = 'normal'
+  variant: VeggieVariant = 'normal',
+  costume?: CarrotCostume,
+  footstep = 0
 ): THREE.CanvasTexture {
-  const key = `${kind}_${isBoss ? 'boss' : 'mob'}_${variant}`;
+  const comic = comicVeggie(kind, isBoss, variant, costume, footstep);
+  if (comic) {
+    const texture = comicTexture(comic);
+    texture.userData.comicFighter = true;
+    return texture;
+  }
+  const key = `${kind}_${isBoss ? 'boss' : 'mob'}_${variant}_${costume ?? ''}`;
   const cached = veggieTexCache.get(key);
   if (cached) return cached;
-  const tex = makeTexture(renderVeggieCanvas(kind, isBoss, variant));
+  const tex = makeTexture(renderVeggieCanvas(kind, isBoss, variant, costume));
   veggieTexCache.set(key, tex);
   return tex;
 }
 
-export function getVeggiePortraitDataUrl(kind: VeggieKind, isBoss: boolean): string {
-  const key = `${kind}_${isBoss ? 'boss' : 'mob'}`;
+export function getVeggiePortraitDataUrl(kind: VeggieKind, isBoss: boolean, costume?: CarrotCostume): string {
+  const key = `${kind}_${isBoss ? 'boss' : 'mob'}_${costume ?? ''}`;
   const cached = veggiePortraitCache.get(key);
   if (cached) return cached;
-  const url = canvasToPortraitUrl(renderVeggieCanvas(kind, isBoss, 'normal'), 256);
+  const url = canvasToPortraitUrl(comicVeggie(kind, isBoss, 'normal', costume) ??
+    renderVeggieCanvas(kind, isBoss, 'normal', costume), 256);
   veggiePortraitCache.set(key, url);
   return url;
 }
 
 // ============================================================================
-// 5. PICKUPS (256x256): GOLDEN MELTING BUTTER & WATERPARK ROCKET POPSICLE
+// 5. KETCHUP: the original squeeze bottle and splat, painted on two sheets
 // ============================================================================
-export function createPickupTexture(kind: PickupKind): THREE.CanvasTexture {
-  const cached = pickupTexCache.get(kind);
-  if (cached) return cached;
-
-  const canvas = renderStickerSprite(
-    ITEM_SIZE,
-    5,
-    (ctx) => {
-      if (kind === 'butter') {
-        // Cheerful melting golden butter puddle beneath
-        ctx.beginPath();
-        ctx.ellipse(128, 178, 86, 26, 0, 0, Math.PI * 2);
-        fillAndStroke(ctx, '#ffcb38', 7);
-
-        // 3D chunky cartoon butter pat block
-        // Top diamond face
-        ctx.beginPath();
-        ctx.moveTo(56, 108);
-        ctx.lineTo(136, 74);
-        ctx.lineTo(202, 106);
-        ctx.lineTo(122, 142);
-        ctx.closePath();
-        fillAndStroke(ctx, '#fff08a', 7.5);
-
-        // Left front face
-        ctx.beginPath();
-        ctx.moveTo(56, 108);
-        ctx.lineTo(122, 142);
-        ctx.lineTo(122, 182);
-        ctx.lineTo(56, 148);
-        ctx.closePath();
-        fillAndStroke(ctx, '#ffd13b', 7.5);
-
-        // Right shaded side face
-        ctx.beginPath();
-        ctx.moveTo(122, 142);
-        ctx.lineTo(202, 106);
-        ctx.lineTo(202, 148);
-        ctx.lineTo(122, 182);
-        ctx.closePath();
-        fillAndStroke(ctx, '#e8a814', 7.5);
-
-        // Cute melting butter drips oozing down front!
-        ctx.beginPath();
-        ctx.moveTo(82, 122);
-        ctx.quadraticCurveTo(86, 168, 98, 166);
-        ctx.quadraticCurveTo(108, 164, 106, 134);
-        ctx.closePath();
-        fillAndStroke(ctx, '#ffe66d', 6);
-
-        ctx.beginPath();
-        ctx.moveTo(154, 128);
-        ctx.quadraticCurveTo(158, 172, 170, 168);
-        ctx.quadraticCurveTo(180, 164, 176, 118);
-        ctx.closePath();
-        fillAndStroke(ctx, '#ffd13b', 6);
-
-        // Glossy top shine streak
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-        ctx.beginPath();
-        ctx.ellipse(128, 102, 32, 10, -0.35, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Sparkles!
-        drawSparkle(ctx, 52, 74, 16, '#fff8c4');
-        drawSparkle(ctx, 204, 68, 18, '#fff8c4');
-        drawSparkle(ctx, 188, 184, 13, '#ffffff');
-      } else {
-        // Bright blue-and-yellow waterpark rocket popsicle!
-        ctx.save();
-        ctx.translate(128, 132);
-        ctx.rotate(0.28);
-
-        // Warm wooden popsicle stick
-        ctx.beginPath();
-        ctx.roundRect(-13, 32, 26, 66, 10);
-        ctx.fillStyle = '#df9e5c';
-        ctx.fill();
-        ctx.save();
-        ctx.clip();
-        ctx.fillStyle = '#b67536';
-        ctx.fillRect(-15, 32, 12, 70);
-        ctx.restore();
-        ctx.lineWidth = 7;
-        ctx.strokeStyle = INK;
-        ctx.stroke();
-
-        // Rocket-shaped fluted ice pop body
-        const tracePop = (c: CanvasRenderingContext2D) => {
-          c.beginPath();
-          c.moveTo(0, -104);
-          c.bezierCurveTo(28, -80, 44, -42, 42, 26);
-          c.quadraticCurveTo(42, 46, 22, 46);
-          c.lineTo(-22, 46);
-          c.quadraticCurveTo(-42, 46, -42, 26);
-          c.bezierCurveTo(-44, -42, -28, -80, 0, -104);
-          c.closePath();
-        };
-
-        tracePop(ctx);
-        ctx.fillStyle = '#00b4d8';
-        ctx.fill();
-
-        ctx.save();
-        ctx.clip();
-        // Sunny yellow middle stripe
-        ctx.fillStyle = '#ffd13b';
-        ctx.fillRect(-52, -46, 104, 46);
-        // Vibrant deep-aqua lower stripe
-        ctx.fillStyle = '#0096c7';
-        ctx.fillRect(-52, 0, 104, 52);
-        // Left cool cel-shadow
-        ctx.fillStyle = 'rgba(0, 45, 90, 0.2)';
-        ctx.fillRect(-52, -110, 32, 165);
-        // Crisp popsicle flute grooves
-        ctx.strokeStyle = 'rgba(0, 62, 110, 0.35)';
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.moveTo(-16, -40);
-        ctx.lineTo(-16, 36);
-        ctx.moveTo(16, -40);
-        ctx.lineTo(16, 36);
-        ctx.stroke();
-        // Glossy frosty highlight
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-        ctx.beginPath();
-        ctx.ellipse(16, -46, 8, 28, -0.15, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
-        tracePop(ctx);
-        ctx.lineWidth = 7.5;
-        ctx.strokeStyle = INK;
-        ctx.stroke();
-
-        // Cute melting aqua droplet
-        ctx.beginPath();
-        ctx.moveTo(30, 50);
-        ctx.quadraticCurveTo(42, 70, 30, 74);
-        ctx.quadraticCurveTo(18, 70, 30, 50);
-        ctx.closePath();
-        fillAndStroke(ctx, '#48cae4', 5.5);
-
-        ctx.restore();
-
-        // Waterpark sparkles!
-        drawSparkle(ctx, 64, 62, 18, '#90e0ef');
-        drawSparkle(ctx, 202, 86, 16, '#ffe66d');
-        drawSparkle(ctx, 56, 166, 13, '#ffffff');
+export function createKetchupTextures() {
+  if (ketchupMaps) return ketchupMaps;
+  const bottle = renderStickerSprite(ITEM_SIZE, 5, c => {
+    c.translate(127, 136);
+    c.rotate(.28);
+    function shape(d: string, fill: string | CanvasGradient, width = 0) {
+      const path = new Path2D(d);
+      c.fillStyle = fill;
+      c.fill(path);
+      if (width) {
+        c.lineWidth = width;
+        c.strokeStyle = INK;
+        c.stroke(path);
       }
-    },
-    {
-      drawUnderGlow: (ctx) => {
-        const glowColor = kind === 'butter' ? '#ffd13b' : '#48cae4';
-        const grad = ctx.createRadialGradient(128, 128, 22, 128, 128, 116);
-        grad.addColorStop(0, colorToRgba(glowColor, 0.62));
-        grad.addColorStop(0.6, colorToRgba(glowColor, 0.24));
-        grad.addColorStop(1, colorToRgba(glowColor, 0));
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, ITEM_SIZE, ITEM_SIZE);
-      },
     }
-  );
+    // Wide base, rounded shoulders and a narrow neck: retain the proportions
+    // of the squeeze bottle even when its cutout is only forty pixels tall.
+    const red = c.createLinearGradient(-59, 0, 56, -6);
+    red.addColorStop(0, '#96242d');
+    red.addColorStop(.32, '#dc2626');
+    red.addColorStop(.76, '#f14636');
+    red.addColorStop(1, '#c52b2e');
+    shape('M-23 -52 Q-24 -44 -39 -38 Q-52 -32 -52 -13 L-57 76 Q-58 92 -42 97 '
+      + 'Q-1 109 42 97 Q56 93 56 79 L51 -14 Q51 -31 37 -39 Q23 -45 22 -53Z', red, 7);
+    shape('M-51 74 Q-32 91 3 93 Q32 94 51 84 Q52 92 39 95 Q0 105 -40 95 Q-52 91 -51 74Z', '#a3282e');
+    shape('M18 -40 Q35 -37 41 -23 Q43 -16 38 -15 Q33 -14 30 -21 Q26 -29 17 -32 Q9 -37 18 -40Z', '#ffad89');
 
-  const tex = makeTexture(canvas);
-  pickupTexCache.set(kind, tex);
-  return tex;
+    // The curved golden wrap carries a tomato seal large enough to read at rest.
+    shape('M-52 0 Q0 16 52 0 L55 56 Q5 75 -56 56Z', '#fde047', 4.5);
+    shape('M-50 4 Q-43 7 -34 8 L-36 58 Q-46 57 -53 54Z', '#eca72d');
+    shape('M-16 28 Q-14 18 -2 21 Q4 24 9 20 Q23 17 25 32 Q26 44 13 51 '
+      + 'Q3 57 -9 49 Q-21 42 -16 28Z', '#c42b30', 3);
+    shape('M1 24 L-8 17 L1 19 L6 11 L7 19 L17 16 L10 24 L13 27 L5 25 L-2 29Z', '#407445');
+    shape('M15 27 Q21 26 21 31 Q20 36 16 34 Q12 32 15 27Z', '#ff9980');
+
+    // Both white pieces have their own ink edge so the pointed nozzle stays
+    // visible against pale arenas and does not read as part of the paper rim.
+    shape('M-17 -68 L-8 -103 Q-7 -113 -2 -114 Q4 -115 6 -107 L17 -69Z', '#fffdf6', 6);
+    shape('M-14 -69 L-6 -100 L-6 -71Z', '#bdbfc2');
+    shape('M-24 -71 Q-1 -77 22 -71 L24 -51 Q0 -42 -25 -51Z', '#fffdf7', 6);
+    for (const x of [-15, -6, 4]) shape(`M${x} -69 l3 0 0 14 -3 0Z`, '#c7c9c7');
+  });
+
+  // Separate floor print: the splat stays put inside the strawberry-pink
+  // halo, including while the bottle is in the air.
+  const [ground, c] = createCanvas(ITEM_SIZE, ITEM_SIZE);
+  const halo = c.createRadialGradient(128, 128, 72, 128, 128, 120);
+  halo.addColorStop(0, '#fca5a500');
+  halo.addColorStop(.5, '#fca5a560');
+  halo.addColorStop(.76, '#ffd5beed');
+  halo.addColorStop(.88, '#fca5a5bd');
+  halo.addColorStop(1, '#fca5a500');
+  c.fillStyle = halo;
+  c.fillRect(0, 0, ITEM_SIZE, ITEM_SIZE);
+  c.beginPath();
+  c.ellipse(124, 137, 43, 19, 0, 0, Math.PI * 2);
+  c.fillStyle = '#65222868';
+  c.fill();
+  const splat = new Path2D('M152 145 Q157 135 168 142 Q173 146 176 138 Q183 125 191 135 '
+    + 'Q198 140 191 148 Q187 153 199 153 Q215 152 209 163 Q204 171 190 168 '
+    + 'Q182 166 180 176 Q175 188 165 180 Q160 175 163 168 Q164 162 155 162 Q140 158 152 145Z');
+  c.fillStyle = '#ef4444';
+  c.fill(splat);
+  c.lineWidth = 3;
+  c.strokeStyle = '#8b2632';
+  c.stroke(splat);
+  c.beginPath();
+  c.ellipse(181, 144, 7, 3.5, -.72, 0, Math.PI * 2);
+  c.fillStyle = '#ffb18e';
+  c.fill();
+  ketchupMaps = { bottle: makeTexture(bottle), ground: makeTexture(ground) };
+  return ketchupMaps;
 }
 
 // ============================================================================
@@ -3719,7 +3529,7 @@ export function createComicPopTexture(label: string, color: string): THREE.Canva
     ctx.fill();
 
     // Bold comic typography auto-fitted so any label fits cleanly inside!
-    const text = label.toUpperCase();
+    const text = label.toLocaleUpperCase(document.documentElement.lang || 'en');
     ctx.save();
     ctx.translate(cx, cy + 2);
     ctx.rotate(-0.08);
@@ -3729,7 +3539,7 @@ export function createComicPopTexture(label: string, color: string): THREE.Canva
     let fontSize = 54;
     const maxW = 166;
     while (fontSize > 22) {
-      ctx.font = `900 ${fontSize}px "Fredoka", "Impact", "Arial Black", system-ui, sans-serif`;
+      ctx.font = `900 ${fontSize}px "Fira Sans Extra Condensed", "Arial Narrow", sans-serif`;
       if (ctx.measureText(text).width <= maxW) break;
       fontSize -= 2;
     }
@@ -3761,8 +3571,8 @@ export function createShadowTexture(): THREE.CanvasTexture {
   ctx.translate(128, 128);
   ctx.scale(1, 0.72);
   const grad = ctx.createRadialGradient(0, 0, 12, 0, 0, 118);
-  grad.addColorStop(0, 'rgba(18, 10, 6, 0.56)');
-  grad.addColorStop(0.55, 'rgba(18, 10, 6, 0.34)');
+  grad.addColorStop(0, 'rgba(18, 10, 6, 0.80)');
+  grad.addColorStop(0.46, 'rgba(18, 10, 6, 0.59)');
   grad.addColorStop(0.84, 'rgba(18, 10, 6, 0.1)');
   grad.addColorStop(1, 'rgba(18, 10, 6, 0)');
   ctx.fillStyle = grad;

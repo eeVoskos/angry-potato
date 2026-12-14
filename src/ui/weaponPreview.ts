@@ -1,13 +1,43 @@
 import { createPotatoTexture, createWeaponArm, createWeaponHand, createWeaponTexture } from '../art/spriteFactory';
+import { comicDisplayScale, COMIC_GRIP } from '../art/comicArt';
+import { COMIC_HERO_SUPPORT } from '../art/heroRig';
 import { TOOL_CENTER, TOOL_SIZE, weaponPose, type Point } from '../art/weaponPose';
+import { t } from '../i18n/index';
+import type { HeroId } from '../data/heroes';
 import type { WeaponDef } from '../types';
 
-export function animateWeaponPreview(canvas: HTMLCanvasElement, weapon: WeaponDef): void {
+// Both workshops use the same painted padlock and five-point stat scale.
+export const weaponPadlock = () => `<span class="weapon-padlock">
+  <svg viewBox="0 0 100 110" aria-hidden="true" focusable="false">
+    <path d="M25 54V37a25 25 0 0 1 50 0v17" fill="none" stroke="#382935" stroke-width="17"/>
+    <path d="M25 54V37a25 25 0 0 1 50 0v17" fill="none" stroke="#eee5cf" stroke-width="8"/>
+    <rect x="9" y="46" width="82" height="57" rx="10" fill="#ffcb52" stroke="#382935" stroke-width="6"/>
+    <path d="M19 60q0-5 5-5h39" fill="none" stroke="#fff1bb" stroke-width="4" stroke-linecap="round"/>
+    <path d="M46 77a8 8 0 1 1 8 0l3 12H43Z" fill="#382935"/>
+  </svg><strong>${t('Locked')}</strong>
+</span>`;
+
+const statLabels = { damage: 'Power', speed: 'Speed', reach: 'Reach', knockback: 'Knockback' } as const;
+
+export function weaponStats(weapon: WeaponDef): string {
+  const stats = (Object.keys(statLabels) as (keyof typeof statLabels)[]).map(stat => {
+    const value = weapon.statsDisplay[stat];
+    const pips = '<i class="filled"></i>'.repeat(value) + '<i></i>'.repeat(5 - value);
+    return `<div class="weapon-stat" data-stat="${stat}">
+      <dt>${t(statLabels[stat])}</dt>
+      <dd><span class="weapon-stat-pips" aria-hidden="true">${pips}</span><span class="weapon-stat-value">${value} / 5</span></dd>
+    </div>`;
+  }).join('');
+  return `<dl class="weapon-stats" aria-label="${t('Weapon stats')}">${stats}</dl>`;
+}
+
+export function animateWeaponPreview(canvas: HTMLCanvasElement, weapon: WeaponDef,
+  body: HTMLCanvasElement = createPotatoTexture('grumpy').image, hero: HeroId = 'angry'): void {
   const c = canvas.getContext('2d')!;
-  const body = createPotatoTexture('grumpy').image;
   const tool = createWeaponTexture(weapon.id).image;
-  const arm = createWeaponArm().image;
-  const hand = createWeaponHand().image;
+  const { skin, shade, shoulderU } = COMIC_GRIP[hero];
+  const arm = createWeaponArm(skin, shade).image;
+  const hand = createWeaponHand(skin, shade).image;
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const start = performance.now();
   function sprite(image: HTMLCanvasElement, x: number, y: number, w: number, h: number, angle = 0) {
@@ -28,12 +58,14 @@ export function animateWeaponPreview(canvas: HTMLCanvasElement, weapon: WeaponDe
     const progress = Math.min(1, Math.max(0, (time - .62) / (.7 / weapon.speed)));
     const striking = !still && progress > 0 && progress < 1;
     const lean = striking ? Math.sin(progress * Math.PI * 2 - .8) * .17 : 0;
-    const pose = weaponPose(striking ? 'heavy' : 'none', weapon.heavyStyle, progress, 0, 0, false, lean);
+    const pose = weaponPose(striking ? 'heavy' : 'none', weapon.heavyStyle, progress, 0, 0, false, lean, shoulderU);
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, canvas.width, canvas.height);
     c.setTransform(165, 0, 0, -165, 239, canvas.height - 9);
     c.rotate(-lean * .40);
-    c.translate(0, 1.05);
+    const artworkScale = comicDisplayScale(body);
+    c.translate(0, COMIC_HERO_SUPPORT * artworkScale);
+    c.scale(artworkScale, artworkScale);
     sprite(body, 0, 0, 2.2, 2.2);
     segment(pose.shoulder, pose.elbow);
     segment(pose.elbow, pose.hand);

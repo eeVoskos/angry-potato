@@ -9,7 +9,7 @@ export const MOB = {
   sprout:   { role: 'Roller Derby',     range: 4.3,  tell: .46, action: .53, stance: 3.1 },
   broccoli: { role: 'Prizefighter',     range: 2.15, tell: .42, action: .80, stance: 1.4 },
   radish:   { role: 'Speed Racer',      range: 5.4,  tell: .62, action: .46, stance: 4.2 },
-  turnip:   { role: 'Sumo Wrestler',    range: 2.55, tell: .66, action: .50, stance: 1.8 },
+  turnip:   { role: 'Deck Pirate',      range: 2.55, tell: .66, action: .50, stance: 1.8 },
   pepper:   { role: 'Cinder Ninja',     range: 6.6,  tell: .50, action: .41, stance: 4.7 },
   eggplant: { role: 'Lance Guard',      range: 3.55, tell: .68, action: .45, stance: 2.7 },
   celery:   { role: 'Boardwalk Archer', range: 9.4,  tell: .82, action: .36, stance: 7.1 },
@@ -26,7 +26,7 @@ export function lockAim(from: Spot, to: Spot, facing: number): Aim {
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const step = (t: number) => { t = clamp(t); return t * t * (3 - 2 * t); };
-export const ranged = (kind: VeggieKind) => kind === 'celery' || kind === 'pepper';
+export const ranged = (kind: VeggieKind): kind is 'celery' | 'pepper' => kind === 'celery' || kind === 'pepper';
 
 // Displacement along the locked direction. The pirate cuts on the way in
 // then springs back; the racer overshoots; the acrobat lands on the mark.

@@ -22,7 +22,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-Bangers and Fredoka are loaded from Google Fonts, not bundled.
-Both use the SIL Open Font License, version 1.1:
-https://github.com/google/fonts/blob/main/ofl/bangers/OFL.txt
-https://github.com/google/fonts/blob/main/ofl/fredoka/OFL.txt
+Fira Sans Extra Condensed Black Italic and M PLUS Rounded 1c are bundled in fonts/
+for offline play in English and Greek. Their copyright notices and SIL Open Font License 1.1
+are included in fonts/OFL-FiraSansExtraCondensed.txt and fonts/OFL-MPlusRounded1c.txt.
+https://github.com/google/fonts/tree/main/ofl/firasansextracondensed
+https://github.com/google/fonts/tree/main/ofl/roundedmplus1c

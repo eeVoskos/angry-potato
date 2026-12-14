@@ -5,6 +5,7 @@ import {
   createScrapTexture,
   createSlashArcTexture,
 } from '../art/spriteFactory';
+import { t } from '../i18n/index';
 
 interface Particle {
   mesh: THREE.Mesh;
@@ -41,6 +42,7 @@ interface RingEffect {
   maxLife: number;
   startScale: number;
   endScale: number;
+  depthScale: number;
 }
 
 export class VfxSystem {
@@ -54,8 +56,10 @@ export class VfxSystem {
   private puffGeo = new THREE.CircleGeometry(0.18, 12);
   private fryGeo = new THREE.PlaneGeometry(0.12, 0.45);
   private planeGeo = new THREE.PlaneGeometry(1, 1);
+  private readonly groundOrder: number;
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, groundOrder = 0) {
+    this.groundOrder = groundOrder;
     scene.add(this.group);
   }
 
@@ -98,7 +102,7 @@ export class VfxSystem {
   }
 
   spawnComicPop(x: number, y: number, z: number, label: string, color: string, scale = 1.65): void {
-    const tex = createComicPopTexture(label, color);
+    const tex = createComicPopTexture(t(label), color);
     const mat = new THREE.MeshBasicMaterial({
       map: tex,
       transparent: true,
@@ -127,7 +131,8 @@ export class VfxSystem {
     color: string,
     startRadius: number,
     endRadius: number,
-    duration = 0.45
+    duration = 0.45,
+    depthScale = 1
   ): void {
     const tex = createGroundRingTexture(color);
     const mat = new THREE.MeshBasicMaterial({
@@ -139,8 +144,9 @@ export class VfxSystem {
     });
     const mesh = new THREE.Mesh(this.planeGeo, mat);
     mesh.rotation.x = -Math.PI / 2;
+    mesh.renderOrder = this.groundOrder;
     mesh.position.set(x, 0.08, z);
-    mesh.scale.set(startRadius * 2, startRadius * 2, 1);
+    mesh.scale.set(startRadius * 2, startRadius * 2 * depthScale, 1);
     this.group.add(mesh);
     this.rings.push({
       mesh,
@@ -148,6 +154,7 @@ export class VfxSystem {
       maxLife: duration,
       startScale: startRadius * 2,
       endScale: endRadius * 2,
+      depthScale,
     });
   }
 
@@ -201,11 +208,14 @@ export class VfxSystem {
     });
   }
 
-  spawnPotatoExplosion(x: number, y: number, z: number): void {
+  spawnPotatoExplosion(x: number, y: number, z: number, footprint?: { radiusX: number; radiusZ: number }): void {
     // Triple fiery shockwave rings
-    this.spawnShockwaveRing(x, z, '#ffbe0b', 0.8, 8.6, 0.58);
-    this.spawnShockwaveRing(x, z, '#ff3b30', 0.5, 7.6, 0.48);
-    this.spawnShockwaveRing(x, z, '#fff3b0', 0.3, 5.2, 0.35);
+    // The painted rim is at 104px on a 128px-radius sheet.
+    const size = footprint ? footprint.radiusX * 128 / (104 * 8.6) : 1;
+    const depth = footprint ? footprint.radiusZ / footprint.radiusX : 1;
+    this.spawnShockwaveRing(x, z, '#ffbe0b', 0.8, 8.6 * size, 0.58, depth);
+    this.spawnShockwaveRing(x, z, '#ff3b30', 0.5, 7.6 * size, 0.48, depth);
+    this.spawnShockwaveRing(x, z, '#fff3b0', 0.3, 5.2 * size, 0.35, depth);
 
     this.spawnComicPop(x, y + 1.0, z + 0.3, 'POTATO BOOM!', '#ff3b30', 3.4);
 
@@ -395,7 +405,7 @@ export class VfxSystem {
       const t = r.life / r.maxLife;
       const eased = 1 - Math.pow(1 - t, 3);
       const sc = r.startScale + (r.endScale - r.startScale) * eased;
-      r.mesh.scale.set(sc, sc, 1);
+      r.mesh.scale.set(sc, sc * r.depthScale, 1);
       (r.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.92;
     }
   }
@@ -421,5 +431,14 @@ export class VfxSystem {
     this.slashes = [];
     this.pops = [];
     this.rings = [];
+  }
+
+  dispose(): void {
+    this.clear();
+    this.group.removeFromParent();
+    this.confettiGeo.dispose();
+    this.puffGeo.dispose();
+    this.fryGeo.dispose();
+    this.planeGeo.dispose();
   }
 }

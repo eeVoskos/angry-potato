@@ -1,4 +1,4 @@
-import type { GamepadAction, GamepadBindings, GamepadLayoutPreset, GamepadOverrides, GamepadProfile } from '../types';
+import type { GamepadAction, GamepadBindings, GamepadLayoutPreset, GamepadMenuSwaps, GamepadOverrides, GamepadProfile } from '../types';
 
 // Bind to physical positions. The long D-Input descriptor has C/Z gaps at
 // indices 2 and 5; the compact descriptor does not.
@@ -21,7 +21,25 @@ export function detectProfile(pad: Gamepad): GamepadProfile {
   return pad.buttons.length >= 15 ? '8bitdo_raw' : '8bitdo_compact';
 }
 
-export function preferredPad(pads: readonly (Gamepad | null)[], activeIndex: number | null, preset: GamepadLayoutPreset): Gamepad | null {
+export function bindingProfile(detected: GamepadProfile, preset: GamepadLayoutPreset): GamepadProfile {
+  // A manual layout can select a descriptor, but it cannot renumber a
+  // different descriptor (such as another controller in a mixed party).
+  return preset !== 'auto' && physicalButtons(preset) === physicalButtons(detected) ? preset : detected;
+}
+
+export function gamepadMenuKey(pad: Pick<Gamepad, 'id' | 'mapping'>): string {
+  // Keep the two descriptors apart: the same pad may report different face indices in each mode.
+  return JSON.stringify([pad.id, pad.mapping]);
+}
+
+export function menuFaceButtons(pad: Gamepad, swaps?: GamepadMenuSwaps) {
+  const { south, east } = physicalButtons(detectProfile(pad));
+  const swapped = swaps?.[gamepadMenuKey(pad)] === true;
+  return { confirm: swapped ? east : south, back: swapped ? south : east };
+}
+
+export function preferredPad(pads: readonly (Gamepad | null)[], activeIndex: number | null,
+  preset: GamepadLayoutPreset, active: (pad: Gamepad) => boolean): Gamepad | null {
   const connected = pads.filter((p): p is Gamepad => Boolean(p?.connected));
   const rawRequested = preset === '8bitdo_raw' || preset === '8bitdo_compact';
   let eligible = connected;
@@ -32,15 +50,17 @@ export function preferredPad(pads: readonly (Gamepad | null)[], activeIndex: num
     if (matching.length) eligible = matching;
   }
   const current = eligible.find(p => p.index === activeIndex);
-  const active = (p: Gamepad) => p.buttons.some(b => b.pressed || b.value > .55) ||
-    Math.hypot(p.axes[0] ?? 0, p.axes[1] ?? 0) > .3;
   if (current && active(current)) return current;
   return eligible.find(active) ?? current ?? eligible[0] ?? null;
 }
 
 export function defaultBindings(profile: GamepadProfile): GamepadBindings {
   const b = physicalButtons(profile);
-  // This game also has a dedicated shield, so RB blocks; East still smashes.
+  if (profile === '8bitdo_raw') {
+    // D-Input reports A=0, B=1, X=3, Y=4. Follow the printed letters
+    // for combat while leaving physical positions available for menu navigation.
+    return { jump: b.east, light: b.north, heavy: b.south, explosion: b.west, block: b.rb, dodge: b.lt, pause: b.start };
+  }
   return { jump: b.south, light: b.west, heavy: b.east, explosion: b.north, block: b.rb, dodge: b.lt, pause: b.start };
 }
 

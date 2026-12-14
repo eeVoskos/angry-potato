@@ -9,6 +9,7 @@ import type {
   WeaponId,
 } from '../types';
 import { defaultBindings, PROFILE_NAMES, resolvedBindings } from '../input/gamepadLayout.ts';
+import { DEFAULT_LANGUAGE, isLanguage, type Language } from '../i18n/index.ts';
 
 const STORAGE_KEY = 'angry_potato_save_v1';
 
@@ -61,6 +62,16 @@ function loadPadConfig(parsed: StoredSave): PadConfig {
       if (!stored) continue;
       const clean: Partial<GamepadBindings> = {};
       for (const action of actions) if (valid(stored[action])) clean[action] = stored[action];
+      if (profile === '8bitdo_raw') {
+        // A saved remap can occupy a button moved by the new stock layout.
+        // Keep the explicit assignment and give the displaced action a free button.
+        const defaults = defaultBindings(profile);
+        const claimed = new Set(Object.values(clean));
+        const displaced = actions.filter(action => clean[action] === undefined && claimed.has(defaults[action]));
+        const free = Object.values(defaults).filter(index => !claimed.has(index) &&
+          !actions.some(action => clean[action] === undefined && defaults[action] === index));
+        for (const action of displaced) clean[action] = free.shift();
+      }
       overrides[profile] = clean;
     }
     return { gamepadPreset: preset && Object.hasOwn(PROFILE_NAMES, preset) ? preset : 'auto', gamepadOverrides: overrides };
@@ -81,13 +92,16 @@ function loadPadConfig(parsed: StoredSave): PadConfig {
 }
 
 const DEFAULT_SAVE: SaveData = {
+  language: DEFAULT_LANGUAGE,
   highestUnlockedLevel: 1,
   completedLevels: [],
+  completedStoryStages: [],
   unlockedWeapons: ['sword'],
   selectedWeapon: 'sword',
   selectedControl: 'auto',
   gamepadPreset: 'auto',
   gamepadOverrides: {},
+  gamepadMenuSwaps: {},
   kidModeUnlockAll: false,
   endlessBestKills: 0,
   endlessBestWave: 0,
@@ -125,12 +139,17 @@ export class SaveManager {
           ? parsed.selectedWeapon
           : 'sword';
       return {
+        language: isLanguage(parsed.language) ? parsed.language : DEFAULT_LANGUAGE,
         highestUnlockedLevel,
         completedLevels,
+        completedStoryStages: Array.isArray(parsed.completedStoryStages)
+          ? [...new Set(parsed.completedStoryStages.filter(id => typeof id === 'string'))] : [],
         unlockedWeapons,
         selectedWeapon,
         selectedControl: parsed.selectedControl ?? 'auto',
         ...loadPadConfig(parsed),
+        gamepadMenuSwaps: Object.fromEntries(Object.entries(parsed.gamepadMenuSwaps ?? {})
+          .filter(([key, enabled]) => key.startsWith('["') && enabled === true)),
         kidModeUnlockAll: Boolean(parsed.kidModeUnlockAll),
         endlessBestKills: Number(parsed.endlessBestKills) || 0,
         endlessBestWave: Number(parsed.endlessBestWave) || 0,
@@ -166,6 +185,12 @@ export class SaveManager {
     return this.data.completedLevels.includes(levelId);
   }
 
+  recordStoryStageVictory(id: string): void {
+    if (this.data.completedStoryStages.includes(id)) return;
+    this.data.completedStoryStages.push(id);
+    this.persist();
+  }
+
   isWeaponUnlocked(weaponId: WeaponId): boolean {
     if (this.data.kidModeUnlockAll) return true;
     return this.data.unlockedWeapons.includes(weaponId);
@@ -179,6 +204,11 @@ export class SaveManager {
 
   setControlScheme(scheme: ControlScheme): void {
     this.data.selectedControl = scheme;
+    this.persist();
+  }
+
+  setLanguage(language: Language): void {
+    this.data.language = language;
     this.persist();
   }
 
@@ -205,6 +235,13 @@ export class SaveManager {
   resetKeys(): void {
     this.data.gamepadPreset = 'auto';
     this.data.gamepadOverrides = {};
+    this.data.gamepadMenuSwaps = {};
+    this.persist();
+  }
+
+  setGamepadMenuSwap(key: string, swapped: boolean): void {
+    if (swapped) this.data.gamepadMenuSwaps[key] = true;
+    else delete this.data.gamepadMenuSwaps[key];
     this.persist();
   }
 
@@ -258,16 +295,20 @@ export class SaveManager {
   }
 
   resetProgress(): void {
+    const language = this.data.language;
     const volumes = { ...this.data.volumes };
     const selectedControl = this.data.selectedControl;
     const gamepadPreset = this.data.gamepadPreset;
     const gamepadOverrides = this.data.gamepadOverrides;
+    const gamepadMenuSwaps = this.data.gamepadMenuSwaps;
     this.data = {
       ...structuredClone(DEFAULT_SAVE),
+      language,
       volumes,
       selectedControl,
       gamepadPreset,
       gamepadOverrides,
+      gamepadMenuSwaps,
     };
     this.persist();
   }

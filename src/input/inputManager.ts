@@ -1,9 +1,12 @@
-import { alternateButtons, decodeHat, defaultBindings, detectProfile, formatGamepadButton, physicalButtons, preferredPad, resolvedBindings } from './gamepadLayout.ts';
+import { alternateButtons, bindingProfile, decodeHat, defaultBindings, detectProfile, formatGamepadButton, gamepadMenuKey, menuFaceButtons, physicalButtons, preferredPad, resolvedBindings } from './gamepadLayout.ts';
+import { keyboardMenuAction, readKeyboard } from './keyboard.ts';
+import { t } from '../i18n/index.ts';
 import type {
   ControlScheme,
   EffectiveControlScheme,
   GamepadBindings,
   GamepadLayoutPreset,
+  GamepadMenuSwaps,
   GamepadOverrides,
   GamepadProfile,
   GamepadAction,
@@ -13,6 +16,7 @@ import type {
 } from '../types';
 
 export interface TouchInputBridge {
+  reviveHeld: boolean;
   moveX: number;
   moveZ: number;
   lightPressed: boolean;
@@ -24,10 +28,46 @@ export interface TouchInputBridge {
   pausePressed: boolean;
 }
 
+const idleTouch: TouchInputBridge = {
+  reviveHeld:false,
+  moveX: 0, moveZ: 0, lightPressed: false, heavyPressed: false, jumpPressed: false,
+  blockHeld: false, dodgePressed: false, explosionPressed: false, pausePressed: false,
+};
+
+const idleInput: InputState = {
+  moveX: 0, moveZ: 0, lightAttackPressed: false, heavyAttackPressed: false, jumpPressed: false,
+  blockHeld: false, dodgePressed: false, explosionPressed: false, pausePressed: false,
+};
+
+function buttonDown(gp: Gamepad, index: number): boolean {
+  const b = gp.buttons[index];
+  return !!b && (b.pressed || b.value > (index === 6 || index === 7 ? 0.22 : 0.4));
+}
+
+function padDirection(gp: Gamepad) {
+  const deadzone = 0.24;
+  let x = Math.abs(gp.axes[0] ?? 0) > deadzone ? gp.axes[0] : 0;
+  let y = Math.abs(gp.axes[1] ?? 0) > deadzone ? gp.axes[1] : 0;
+  if (gp.buttons[14]?.pressed) x = -1;
+  if (gp.buttons[15]?.pressed) x = 1;
+  if (gp.buttons[12]?.pressed) y = -1;
+  if (gp.buttons[13]?.pressed) y = 1;
+  if (!x && !y && gp.mapping !== 'standard') {
+    if (gp.axes.length >= 10) {
+      [x, y] = decodeHat(gp.axes[9]);
+    } else if (gp.axes.length >= 8) {
+      if (Math.abs(gp.axes[6]) > 0.5) x = Math.sign(gp.axes[6]);
+      if (Math.abs(gp.axes[7]) > 0.5) y = Math.sign(gp.axes[7]);
+    }
+  }
+  return { x, y };
+}
+
 export class InputManager {
   private preference: ControlScheme = 'auto';
   private gamepadPreset: GamepadLayoutPreset;
   private overrides: GamepadOverrides;
+  private menuSwaps: GamepadMenuSwaps;
   private detectedProfile: GamepadProfile = 'xbox';
   private activeIndex: number | null = null;
   private bindings = defaultBindings('xbox');
@@ -39,6 +79,10 @@ export class InputManager {
   private connectedGamepadMapping: string | null = null;
   private lastActiveScheme: EffectiveControlScheme | null = null;
 
+  private gameplayInputEnabled = true;
+  private resumeHolds = new Map<number, {
+    id: string; bindings: Set<number>; axisRest: readonly number[]; x: number; y: number;
+  }>();
   private keysDown = new Set<string>();
   private keysJustPressed = new Set<string>();
 
@@ -54,26 +98,18 @@ export class InputManager {
   private menuListeners = new Set<(ev: MenuInputEvent) => void>();
   private schemeListeners = new Set<() => void>();
 
-  public readonly touch: TouchInputBridge = {
-    moveX: 0,
-    moveZ: 0,
-    lightPressed: false,
-    heavyPressed: false,
-    jumpPressed: false,
-    blockHeld: false,
-    dodgePressed: false,
-    explosionPressed: false,
-    pausePressed: false,
-  };
+  public readonly touch: TouchInputBridge = { ...idleTouch };
 
   constructor(
     initialPreference: ControlScheme = 'auto',
     initialPreset: GamepadLayoutPreset = 'auto',
-    overrides: GamepadOverrides = {}
+    overrides: GamepadOverrides = {},
+    menuSwaps: GamepadMenuSwaps = {},
   ) {
     this.preference = initialPreference;
     this.gamepadPreset = initialPreset;
     this.overrides = overrides;
+    this.menuSwaps = menuSwaps;
     this.detectedTouch = this.detectTouchCapability();
     this.scanGamepads();
     this.bindEvents();
@@ -88,6 +124,7 @@ export class InputManager {
 
   private bindEvents(): void {
     window.addEventListener('keydown', (e) => {
+      if (!this.gameplayInputEnabled) return;
       const target = e.target as HTMLElement | null;
       if (
         ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter', 'PageUp', 'PageDown'].includes(e.code) &&
@@ -96,10 +133,12 @@ export class InputManager {
         e.preventDefault();
       }
       if (!this.keysDown.has(e.code)) {
+        if (e.repeat) return;
+        this.keysDown.add(e.code);
         this.keysJustPressed.add(e.code);
-        this.emitKeyboardMenuEvent(e.code);
+        const type = keyboardMenuAction(e.code);
+        if (type) this.emitMenu({ type, source: 'keyboard' });
       }
-      this.keysDown.add(e.code);
       if (this.lastActiveScheme !== 'keyboard') {
         this.lastActiveScheme = 'keyboard';
         this.notifySchemeChange();
@@ -159,20 +198,6 @@ export class InputManager {
       (gp.mapping || 'raw') === this.connectedGamepadMapping;
   }
 
-  private emitKeyboardMenuEvent(code: string): void {
-    if (code === 'PageUp') this.emitMenu({ type: 'prevTab', source: 'keyboard' });
-    else if (code === 'PageDown') this.emitMenu({ type: 'nextTab', source: 'keyboard' });
-    else if (code === 'ArrowUp' || code === 'KeyW') this.emitMenu({ type: 'up', source: 'keyboard' });
-    else if (code === 'ArrowDown' || code === 'KeyS') this.emitMenu({ type: 'down', source: 'keyboard' });
-    else if (code === 'ArrowLeft' || code === 'KeyA') this.emitMenu({ type: 'left', source: 'keyboard' });
-    else if (code === 'ArrowRight' || code === 'KeyD') this.emitMenu({ type: 'right', source: 'keyboard' });
-    else if (code === 'Enter' || code === 'Space' || code === 'KeyJ') {
-      this.emitMenu({ type: 'confirm', source: 'keyboard' });
-    } else if (code === 'Escape' || code === 'Backspace' || code === 'KeyK') {
-      this.emitMenu({ type: 'back', source: 'keyboard' });
-    }
-  }
-
   private formatGamepadName(rawId: string): string {
     if (!rawId) return 'Gamepad';
     if (/8bitdo|2dc8/i.test(rawId)) return '8BitDo Controller';
@@ -182,16 +207,51 @@ export class InputManager {
     return rawId.replace(/\s*\([^)]*\)\s*/g, '').slice(0, 26) || 'Gamepad';
   }
 
-  private getPrimaryGamepad(): Gamepad | null {
+  private getPrimaryGamepad(resuming = false): Gamepad | null {
     try {
-      return preferredPad(navigator.getGamepads?.() ?? [], this.activeIndex, this.gamepadPreset);
+      const pads = navigator.getGamepads?.() ?? [];
+      // Any couch pad can become the legacy primary later. Release its old
+      // inputs independently so a fresh button still works alongside a hold.
+      if (resuming) {
+        for (const gp of pads) {
+          if (!gp?.connected) continue;
+          const bindings = new Set<number>();
+          gp.buttons.forEach((_, i) => { if (buttonDown(gp, i)) bindings.add(i); });
+          const axisRest = this.isCurrentPad(gp) ? this.axisRestValues : Array.from(gp.axes);
+          for (let i = 2; i < Math.min(8, gp.axes.length); i++) {
+            if (this.isTriggerAxisPressed(gp, i, axisRest)) bindings.add(100 + i);
+          }
+          this.resumeHolds.set(gp.index, { id: gp.id, bindings, axisRest, ...padDirection(gp) });
+        }
+      }
+      for (const [index, held] of this.resumeHolds) {
+        const gp = pads.find(p => p?.index === index);
+        if (gp?.connected && gp.id === held.id) {
+          for (const i of held.bindings) {
+            const down = i >= 100 ? this.isTriggerAxisPressed(gp, i - 100, held.axisRest) : buttonDown(gp, i);
+            if (!down) held.bindings.delete(i);
+          }
+          const dir = padDirection(gp);
+          if (Math.sign(dir.x) !== Math.sign(held.x)) held.x = 0;
+          if (Math.sign(dir.y) !== Math.sign(held.y)) held.y = 0;
+          if (held.bindings.size || held.x || held.y) continue;
+        }
+        this.resumeHolds.delete(index);
+      }
+      // A held input from the party workshop cannot claim the map's primary
+      // controller any more than it can move the cursor or confirm a level.
+      return preferredPad(pads, this.activeIndex, this.gamepadPreset, gp => {
+        const held = this.resumeHolds.get(gp.index);
+        const { x, y } = padDirection(gp);
+        return Math.hypot(held?.x ? 0 : x, held?.y ? 0 : y) > .3 ||
+          gp.buttons.some((b, i) => !held?.bindings.has(i) && (b.pressed || b.value > .55));
+      });
     } catch {
       return null;
     }
   }
 
-  private scanGamepads(): void {
-    const gp = this.getPrimaryGamepad();
+  private scanGamepads(gp = this.getPrimaryGamepad()): void {
     if (gp) {
       this.registerGamepadInfo(gp);
     } else {
@@ -214,14 +274,33 @@ export class InputManager {
     return this.preference;
   }
 
+  get primaryPadIndex(): number | undefined { return this.activeIndex ?? undefined; }
+
   clearMenuKeypresses(): void {
     // Escape dismissing the pause menu must not pause the next gameplay frame.
     this.keysJustPressed.clear();
   }
 
-  setGamepadConfig(preset: GamepadLayoutPreset, overrides: GamepadOverrides): void {
+  setGameplayInputEnabled(enabled: boolean): void {
+    if (enabled === this.gameplayInputEnabled) return;
+    this.gameplayInputEnabled = enabled;
+    this.keysDown.clear();
+    this.keysJustPressed.clear();
+    Object.assign(this.touch, idleTouch);
+    this.prevMenuDir = { x: 0, y: 0 };
+    this.menuRepeatTimer = 0;
+    this.resumeHolds.clear();
+    if (enabled) {
+      const gp = this.getPrimaryGamepad(true);
+      this.scanGamepads(gp);
+      if (gp) this.snapshotGamepadPrev(gp);
+    }
+  }
+
+  setGamepadConfig(preset: GamepadLayoutPreset, overrides: GamepadOverrides, menuSwaps = this.menuSwaps): void {
     this.gamepadPreset = preset;
     this.overrides = overrides;
+    this.menuSwaps = menuSwaps;
     this.scanGamepads();
     this.notifySchemeChange();
   }
@@ -233,7 +312,8 @@ export class InputManager {
   }
 
   getGamepadProfile(): GamepadProfile {
-    return this.gamepadPreset === 'auto' ? this.detectedProfile : this.gamepadPreset;
+    if (this.activeIndex === null && this.gamepadPreset !== 'auto') return this.gamepadPreset;
+    return bindingProfile(this.detectedProfile, this.gamepadPreset);
   }
 
   buttonLabel(action: GamepadAction, includeAlternate = true): string {
@@ -245,6 +325,24 @@ export class InputManager {
 
   getConnectedGamepadName(): string | null {
     return this.connectedGamepadName;
+  }
+
+  menuControllers(): { key: string; name: string; index: number; profile: GamepadProfile }[] {
+    try {
+      const controllers = [];
+      const seen = new Set<string>();
+      for (const pad of navigator.getGamepads?.() ?? []) {
+        if (!pad?.connected) continue;
+        const key = gamepadMenuKey(pad);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const name = pad.id.split(' (')[0].trim() || this.formatGamepadName(pad.id);
+        controllers.push({ key, name, index: pad.index, profile: detectProfile(pad) });
+      }
+      return controllers;
+    } catch {
+      return [];
+    }
   }
 
   getConnectedGamepadDetails(): {
@@ -267,7 +365,7 @@ export class InputManager {
   /** Returns live active button indices and non-resting axis readings for diagnostics */
   getLiveGamepadDebug(): string {
     const gp = this.getPrimaryGamepad();
-    if (!gp) return 'No controller detected — press any button on your 8BitDo to wake it.';
+    if (!gp) return t('No controller detected — press any button on your 8BitDo to wake it.');
     const activeBtns: string[] = [];
     for (let i = 0; i < gp.buttons.length; i++) {
       const b = gp.buttons[i];
@@ -284,9 +382,10 @@ export class InputManager {
       }
     }
     const last = this.lastButton === null ? '—' : `#${this.lastButton} (${formatGamepadButton(this.lastButton, this.getGamepadProfile())})`;
-    return `ID: "${gp.id}" | mapping: "${gp.mapping || 'raw'}" | last: ${last} | buttons pressed: ${
-      activeBtns.length ? activeBtns.join(', ') : 'none'
-    }${activeAxes.length ? ` | axes: ${activeAxes.join(', ')}` : ''}`;
+    const report = t('ID: "{id}" | mapping: "{mapping}" | last: {last} | buttons pressed: {buttons}', {
+      id: gp.id, mapping: gp.mapping || 'raw', last, buttons: activeBtns.length ? activeBtns.join(', ') : t('none'),
+    });
+    return report + (activeAxes.length ? t(' | axes: {axes}', { axes: activeAxes.join(', ') }) : '');
   }
 
   /** Capture the very next gamepad button/trigger press for interactive rebinding */
@@ -333,24 +432,21 @@ export class InputManager {
     for (const cb of this.schemeListeners) cb();
   }
 
-  private isTriggerAxisPressed(gp: Gamepad, axisIdx: number): boolean {
+  private isTriggerAxisPressed(gp: Gamepad, axisIdx: number, restValues: readonly number[] = this.axisRestValues): boolean {
     const val = gp.axes[axisIdx];
     if (typeof val !== 'number') return false;
-    const rest = this.axisRestValues[axisIdx] ?? -1;
+    const rest = restValues[axisIdx] ?? -1;
     // Analog trigger resting near -1 pulls toward +1; resting near 0 pulls past +0.45
     if (rest < -0.5) return val > -0.25;
     return val > 0.45;
   }
 
   private isBindingDown(gp: Gamepad, idx: number): boolean {
+    if (this.resumeHolds.get(gp.index)?.bindings.has(idx)) return false;
     if (idx >= 100) {
       return this.isTriggerAxisPressed(gp, idx - 100);
     }
-    const b = gp.buttons[idx];
-    if (!b) return false;
-    // Responsive threshold for analog LT/RT (6 & 7) and crisp threshold for digital buttons
-    const threshold = idx === 6 || idx === 7 ? 0.22 : 0.4;
-    return b.pressed || b.value > threshold;
+    return buttonDown(gp, idx);
   }
 
   private isBindingJustPressed(gp: Gamepad, idx: number): boolean {
@@ -363,6 +459,7 @@ export class InputManager {
   }
 
   pollFrame(dt: number, inMenu: boolean | ScreenId): InputState {
+    if (!this.gameplayInputEnabled) return { ...idleInput };
     const gp = this.getPrimaryGamepad();
     if (gp && !this.isCurrentPad(gp)) {
       this.registerGamepadInfo(gp);
@@ -374,33 +471,10 @@ export class InputManager {
     }
 
     // 1. Keyboard movement & actions
-    let moveX = 0;
-    let moveZ = 0;
-    // Set iteration is in press order. Rolling from D to A should turn left
-    // on keydown, even if the right-hand key hasn't been released yet.
-    for (const code of this.keysDown) {
-      if (code === 'ArrowLeft' || code === 'KeyA') moveX = -1;
-      if (code === 'ArrowRight' || code === 'KeyD') moveX = 1;
-    }
-    if (this.keysDown.has('ArrowUp') || this.keysDown.has('KeyW')) moveZ -= 1;
-    if (this.keysDown.has('ArrowDown') || this.keysDown.has('KeyS')) moveZ += 1;
-
-    let lightAttackPressed =
-      this.keysJustPressed.has('KeyJ') || this.keysJustPressed.has('KeyZ');
-    let heavyAttackPressed =
-      this.keysJustPressed.has('KeyK') || this.keysJustPressed.has('KeyX');
-    let jumpPressed = this.keysJustPressed.has('Space') || this.keysJustPressed.has('KeyI');
-    let blockHeld = this.keysDown.has('KeyL');
-    let dodgePressed =
-      this.keysJustPressed.has('ShiftLeft') ||
-      this.keysJustPressed.has('ShiftRight') ||
-      this.keysJustPressed.has('KeyC');
-    let explosionPressed =
-      this.keysJustPressed.has('KeyE') ||
-      this.keysJustPressed.has('KeyQ') ||
-      this.keysJustPressed.has('KeyU') ||
-      this.keysJustPressed.has('Enter');
-    let pausePressed = this.keysJustPressed.has('Escape') || this.keysJustPressed.has('KeyP');
+    let {
+      moveX, moveZ, lightAttackPressed, heavyAttackPressed, jumpPressed,
+      blockHeld, dodgePressed, explosionPressed, pausePressed,
+    } = readKeyboard(this.keysDown, this.keysJustPressed);
 
     // 2. Gamepad (8BitDo USB/BT — Standard Xbox & Nintendo presets + Rebindable!)
     if (gp) {
@@ -436,41 +510,14 @@ export class InputManager {
           // Snapshot state & skip normal actions this frame so rebind press doesn't navigate away!
           this.snapshotGamepadPrev(gp);
           this.keysJustPressed.clear();
-          return {
-            moveX: 0,
-            moveZ: 0,
-            lightAttackPressed: false,
-            heavyAttackPressed: false,
-            jumpPressed: false,
-            blockHeld: false,
-            dodgePressed: false,
-            explosionPressed: false,
-            pausePressed: false,
-          };
+          return { ...idleInput };
         }
       }
 
-      const deadzone = 0.24;
-      let gx = Math.abs(gp.axes[0] ?? 0) > deadzone ? gp.axes[0] : 0;
-      let gy = Math.abs(gp.axes[1] ?? 0) > deadzone ? gp.axes[1] : 0;
-
-      // D-Pad standard buttons (12..15)
-      if (gp.buttons[14]?.pressed) gx = -1;
-      if (gp.buttons[15]?.pressed) gx = 1;
-      if (gp.buttons[12]?.pressed) gy = -1;
-      if (gp.buttons[13]?.pressed) gy = 1;
-
-      // Non-standard 8BitDo macOS D-Pad POV hat on axes[9] or axes[6]/axes[7]
-      if (gx === 0 && gy === 0 && gp.mapping !== 'standard') {
-        if (gp.axes.length >= 10) {
-          [gx, gy] = decodeHat(gp.axes[9]);
-        } else if (gp.axes.length >= 8) {
-          const ax6 = gp.axes[6] ?? 0;
-          const ax7 = gp.axes[7] ?? 0;
-          if (Math.abs(ax6) > 0.5) gx = Math.sign(ax6);
-          if (Math.abs(ax7) > 0.5) gy = Math.sign(ax7);
-        }
-      }
+      const direction = padDirection(gp);
+      const held = this.resumeHolds.get(gp.index);
+      const gx = held?.x ? 0 : direction.x;
+      const gy = held?.y ? 0 : direction.y;
 
       if (Math.abs(gx) > 0.1 || Math.abs(gy) > 0.1) {
         moveX = gx;
@@ -499,14 +546,16 @@ export class InputManager {
         // autorepeat) alongside Yes must not browse before confirming.
         const workshop = inMenu === 'weapon-select';
         const menu = physicalButtons(this.detectedProfile);
-        const confirmButtons = workshop ? [menu.south, menu.start, b.jump] : [menu.south, menu.start];
+        const { confirm, back } = menuFaceButtons(gp, this.menuSwaps);
+        const confirmButtons = [confirm, menu.start];
+        if (workshop && b.jump !== back && b.jump !== menu.select) confirmButtons.push(b.jump);
         if (confirmButtons.some(index => this.isBindingJustPressed(gp, index))) {
           this.emitMenu({ type: 'confirm', source: 'gamepad' });
         } else if (this.isBindingJustPressed(gp, menu.lb)) {
           this.emitMenu({ type: 'prevTab', source: 'gamepad' });
         } else if (this.isBindingJustPressed(gp, menu.rb)) {
           this.emitMenu({ type: 'nextTab', source: 'gamepad' });
-        } else if (this.isBindingJustPressed(gp, menu.east) || this.isBindingJustPressed(gp, menu.select)) {
+        } else if (this.isBindingJustPressed(gp, back) || this.isBindingJustPressed(gp, menu.select)) {
           this.emitMenu({ type: 'back', source: 'gamepad' });
         } else if (workshop && confirmButtons.some(index => this.isBindingDown(gp, index))) {
           this.menuRepeatTimer = .28;
@@ -537,7 +586,22 @@ export class InputManager {
       this.prevMenuDir = { x: 0, y: 0 };
     }
 
-    // 3. Touch controls merge
+    const touch = this.takeTouch();
+    if (touch.moveX || touch.moveZ) {
+      moveX = touch.moveX;
+      moveZ = touch.moveZ;
+    }
+    this.keysJustPressed.clear();
+    const len = Math.max(1, Math.hypot(moveX, moveZ));
+    return { moveX: moveX / len, moveZ: moveZ / len, lightAttackPressed:lightAttackPressed || touch.lightAttackPressed,
+      heavyAttackPressed:heavyAttackPressed || touch.heavyAttackPressed, jumpPressed:jumpPressed || touch.jumpPressed,
+      blockHeld:blockHeld || touch.blockHeld, dodgePressed:dodgePressed || touch.dodgePressed,
+      explosionPressed:explosionPressed || touch.explosionPressed, pausePressed:pausePressed || touch.pausePressed };
+  }
+
+  takeTouch(): InputState {
+    let { moveX, moveZ, lightAttackPressed, heavyAttackPressed, jumpPressed, blockHeld, dodgePressed,
+      explosionPressed, pausePressed } = idleInput;
     if (Math.hypot(this.touch.moveX, this.touch.moveZ) > 0.08) {
       moveX = this.touch.moveX;
       moveZ = this.touch.moveZ;
@@ -556,7 +620,6 @@ export class InputManager {
     this.touch.dodgePressed = false;
     this.touch.explosionPressed = false;
     this.touch.pausePressed = false;
-    this.keysJustPressed.clear();
 
     const len = Math.hypot(moveX, moveZ);
     if (len > 1) {
@@ -578,10 +641,7 @@ export class InputManager {
   }
 
   private snapshotGamepadPrev(gp: Gamepad): void {
-    this.prevGamepadButtons = gp.buttons.map((b, idx) => {
-      const threshold = idx === 6 || idx === 7 ? 0.22 : 0.4;
-      return b.pressed || b.value > threshold;
-    });
+    this.prevGamepadButtons = gp.buttons.map((_, i) => buttonDown(gp, i));
     this.prevGamepadAxesDown = gp.axes.map((_, idx) => this.isTriggerAxisPressed(gp, idx));
   }
 }

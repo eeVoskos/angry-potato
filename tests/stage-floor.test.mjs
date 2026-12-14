@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CAMERA_Z, FRONT_Z, STAGE_PITCH, StageFloor, fitPainting, floorFrame } from '../src/world/stageFloor.ts';
+import { readFile } from 'node:fs/promises';
+import { CAMERA_Z, FRONT_Z, STAGE_PITCH, StageFloor, fitPainting, fitTrailPlate, floorFrame } from '../src/world/stageFloor.ts';
+import { CAMPAIGN_LEVELS, ENDLESS_LEVEL_CONFIG } from '../src/data/levels.ts';
+import meat from '../src/meat/level-catalog.json' with { type: 'json' };
 
 test('panoramas and mirrored single panels preserve source pixel proportions on resize', () => {
   for (const [width, w, h, repeats] of [[100, 4096, 810, 1], [96, 1376, 768, 3]]) {
@@ -22,6 +25,39 @@ test('pushing down reaches the visible foreground in landscape and portrait', ()
     const up = -frame.cameraY * Math.cos(STAGE_PITCH) - (FRONT_Z - CAMERA_Z) * Math.sin(STAGE_PITCH);
     assert.ok(Math.abs((.5 - up / height) - .96) < 1e-6);
   }
+});
+
+test('world-locked land paintings keep their scale and cover the walking area in wide and tall shots', () => {
+  for (const [width, aspect] of [[100, 8], [40, 3.2]]) {
+    const plate = fitTrailPlate(width, aspect);
+    assert.equal(plate.height, 12.5);
+    const bottom = plate.centerY - plate.height / 2;
+    for (const rearDepth of [4.2, 7]) {
+      const rearFeet = rearDepth * Math.sin(STAGE_PITCH);
+      const rearRow = 1 - (rearFeet - bottom) / plate.height;
+      assert.ok(rearRow > .50);
+    }
+    for (const height of [12, 16, 20]) {
+      const frame = floorFrame(height);
+      assert.ok(bottom < frame.center - height / 2);
+    }
+  }
+});
+
+test('every playable stage ships its scenery layers with alpha where required', async () => {
+  const stages = [
+    ...CAMPAIGN_LEVELS.map(level => level.theme), ENDLESS_LEVEL_CONFIG.theme,
+    ...meat.levels.filter(level => level.status === 'published').map(level => level.id),
+  ];
+  await Promise.all(stages.flatMap(stage => ['sky', 'plate'].map(async layer => {
+    const name = `${stage}/${layer}.webp`;
+    const image = await readFile(new URL(`../public/art/stages/${name}`, import.meta.url));
+    assert.equal(image.toString('ascii', 8, 12), 'WEBP', name);
+    if (layer === 'plate') {
+      assert.equal(image.toString('ascii', 12, 16), 'VP8X', name);
+      assert.ok(image[20] & 0x10, `Missing alpha channel: ${name}`);
+    }
+  })));
 });
 
 test('backmost feet project below the trough, oven, planters, parapet and cellar racks', () => {
