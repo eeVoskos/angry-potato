@@ -24,8 +24,7 @@ export interface HeroRig {
   bodyMesh: THREE.Mesh<PaperPuppet, THREE.MeshBasicMaterial>;
   weaponPivot: THREE.Group;
   weaponMesh: THREE.Mesh;
-  upperArm: THREE.Mesh;
-  forearm: THREE.Mesh;
+  legacyArms?: { upper: THREE.Mesh; forearm: THREE.Mesh };
   shieldMesh: THREE.Mesh;
   shadowMesh: THREE.Mesh;
   angerRingMesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
@@ -89,20 +88,26 @@ export function createHeroRig(weaponId: WeaponId, bodyTexture: HeroBodyTexture =
   group.add(bodyMesh);
 
   // The grip point on the weapon drawing sits at the wrist's local origin.
-  // Fingers, handle and both arm links inherit the same body roll and blink.
+  // For comic cels the original hand ink masks the handle.
   const weaponPivot = new THREE.Group();
   const weaponMesh = new THREE.Mesh(new THREE.PlaneGeometry(TOOL_SIZE, TOOL_SIZE), paperMaterial(createWeaponTexture(weaponId)));
   weaponMesh.position.set(TOOL_CENTER.x, TOOL_CENTER.y, 0);
-  const limb = (size: number, texture: THREE.Texture) => new THREE.Mesh(
-    new THREE.PlaneGeometry(size, size),
-    new THREE.MeshBasicMaterial({ map: texture, alphaTest: .22, side: THREE.DoubleSide }),
-  );
-  const fingers = limb(.42, createWeaponHand(grip?.skin, grip?.shade));
-  fingers.position.z = .04;
-  weaponPivot.add(weaponMesh, fingers);
-  const upperArm = limb(1, createWeaponArm(grip?.skin, grip?.shade));
-  const forearm = new THREE.Mesh(upperArm.geometry, upperArm.material);
-  bodyMesh.add(upperArm, forearm, weaponPivot);
+  weaponPivot.add(weaponMesh);
+  bodyMesh.add(weaponPivot);
+  let legacyArms: HeroRig['legacyArms'];
+  if (!hero) {
+    const limb = (size: number, texture: THREE.Texture) => new THREE.Mesh(
+      new THREE.PlaneGeometry(size, size),
+      new THREE.MeshBasicMaterial({ map: texture, alphaTest: .22, side: THREE.DoubleSide }),
+    );
+    const fingers = limb(.42, createWeaponHand());
+    fingers.position.z = .04;
+    weaponPivot.add(fingers);
+    const upper = limb(1, createWeaponArm());
+    const forearm = new THREE.Mesh(upper.geometry, upper.material);
+    legacyArms = { upper, forearm };
+    bodyMesh.add(upper, forearm);
+  }
 
   const shieldMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 1.35), paperMaterial(createShieldTexture()));
   shieldMesh.position.set(.72, .95, .24);
@@ -121,7 +126,7 @@ export function createHeroRig(weaponId: WeaponId, bodyTexture: HeroBodyTexture =
     }
   });
   const rig: HeroRig = {
-    root, group, bodyMesh, weaponPivot, weaponMesh, upperArm, forearm, shieldMesh,
+    root, group, bodyMesh, weaponPivot, weaponMesh, legacyArms, shieldMesh,
     shadowMesh, angerRingMesh, weaponId, updateSteam, usesComicCels: Boolean(hero), bodySupport, shoulderU: grip?.shoulderU,
     setMood(next, frame) {
       if (next === mood && frame === cel) return;

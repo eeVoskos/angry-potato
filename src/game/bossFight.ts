@@ -9,6 +9,7 @@ import type { EnemyEntity } from './gameEngine';
 import type { VfxSystem } from './vfxSystem';
 import { mobInk } from './mobShots';
 import { hitSegment } from './mobCombat';
+import { ENEMY_GRIP } from '../art/equipmentArt';
 
 interface Position { x: number; y: number; z: number }
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -23,6 +24,8 @@ export class BossFight<T extends Position> {
   private fromZ = 0;
   private steamTime = 0;
   private pod: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
+  private readonly podStart = new THREE.Vector3();
+  private readonly axeHand = new THREE.Vector3();
   private shield: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
   private laneInk: THREE.CanvasTexture | null = null;
   private readonly ringInk: THREE.Texture;
@@ -40,8 +43,12 @@ export class BossFight<T extends Position> {
       ['windup', 'leap', 'charge', 'attack', 'toss', 'retreat'].includes(this.b.state);
   }
 
-  get guarding() { return this.b.state === 'windup' && !!this.move && !!TECHNIQUES[this.move].shield; }
+  get guarding() {
+    return this.b.state === 'windup' && !!this.move && (!!TECHNIQUES[this.move].shield || this.move === 'captainParry');
+  }
+  get axeOut() { return this.move === 'raidAxe' && this.pod?.visible === true; }
   get progress() { return this.duration > 0 ? 1 - this.b.stateTimer / this.duration : 0; }
+  private get axePlantHeight() { return (this.pod?.geometry.parameters.height ?? 1.9) * .54; }
 
   private get raidShieldIsSeparate() {
     const material = this.b.bodyMesh.material;
@@ -140,17 +147,28 @@ export class BossFight<T extends Position> {
   }
 
   private holdPod(): void {
+    const b = this.b;
     if (!this.pod) {
-      const size = this.carrotRaid ? 1.9 : 1.3;
-      this.pod = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({
-        map: mobInk(this.b.kind), transparent: true, depthWrite: false,
+      const size = this.carrotRaid ? 2.05 * b.scale * b.bodyMesh.scale.x * .92 : 1.3;
+      const geometry = new THREE.PlaneGeometry(size, size);
+      if (this.carrotRaid) geometry.translate(size * (.5 - ENEMY_GRIP.u), size * (ENEMY_GRIP.v - .5), 0);
+      this.pod = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+        map: mobInk(b.kind), transparent: true, depthWrite: false, side: THREE.DoubleSide,
       }));
-      this.b.group.parent!.add(this.pod);
+      b.group.parent!.add(this.pod);
     }
-    this.pod.visible = !this.b.weapon || this.b.kind !== 'carrot' && this.b.kind !== 'pepper';
+    this.pod.visible = !b.weapon || b.kind !== 'carrot' && b.kind !== 'pepper';
     this.pod.scale.setScalar(1);
     this.pod.rotation.z = 0;
-    this.pod.position.set(this.b.x + this.b.facing * .8, this.b.scale * 1.15, this.b.z + .1);
+    this.podStart.set(b.x + b.facing * .8, b.scale * 1.15, b.z + .1);
+    this.pod.position.copy(this.podStart);
+  }
+
+  private axeGrip(): THREE.Vector3 {
+    const b = this.b;
+    if (!b.weapon) return this.axeHand.set(b.x + b.facing * .8, b.scale * 1.15, b.z + .1);
+    b.weapon.mesh.getWorldPosition(this.axeHand);
+    return b.group.parent!.worldToLocal(this.axeHand);
   }
 
   private warn(p: Position): void {
@@ -198,12 +216,10 @@ export class BossFight<T extends Position> {
       mark.rotation.set(-Math.PI / 2, -Math.atan2(uz, ux), 0, 'YXZ');
       this.markLane(length, spec.radius);
     } else if (spec.family === 'lob') {
-      if (this.pod) this.pod.visible = true;
       this.holdPod();
     }
     if (spec.shield) this.showShield();
-    this.audio.playSfx(move === 'raidAxe' ? 'fighters/raid-ready' :
-      move === 'raidClap' ? 'fighters/raid-clap-tell' : bossSound(b.kind, 'tell'), { gain: .85, pitchJitter: .025 });
+    this.audio.playSfx(this.carrotRaid ? 'fighters/raid-ready' : bossSound(b.kind, 'tell'), { gain: .85, pitchJitter: .025 });
     this.begin('windup', spec.tell);
   }
 
@@ -214,8 +230,8 @@ export class BossFight<T extends Position> {
     b.telegraphMesh!.visible = false;
     const stuckAxe = this.move === 'raidAxe' && this.pod;
     if (stuckAxe) {
-      stuckAxe.position.y = .64;
-      stuckAxe.rotation.z = -.36;
+      stuckAxe.position.y = this.axePlantHeight;
+      stuckAxe.rotation.z = Math.PI - .35;
     } else if (this.pod) this.pod.visible = false;
     if (--this.beatsLeft > 0) {
       this.warn(p);
@@ -228,8 +244,7 @@ export class BossFight<T extends Position> {
   private impact(p: Position, x: number, z: number): void {
     const b = this.b, spec = TECHNIQUES[this.move!];
     const tint = VEGGIES[b.kind].primaryColor;
-    this.audio.playSfx(this.move === 'raidClap' ? 'fighters/raid-clap' :
-      this.move === 'raidAxe' ? 'fighters/raid-stick' : bossSound(b.kind, 'impact'), { gain: 1.1 });
+    this.audio.playSfx(this.move === 'raidAxe' ? 'fighters/raid-stick' : bossSound(b.kind, 'impact'), { gain: 1.1 });
     this.vfx.spawnShockwaveRing(x, z, tint, .35, spec.radius, .35);
     this.vfx.spawnHitBurst(x, .15, z, tint, 12);
     if (spec.family === 'zone') {
@@ -251,14 +266,21 @@ export class BossFight<T extends Position> {
     } else if (spec.family === 'jump') {
       this.begin('leap', this.move === 'bellflower' ? .62 : this.move === 'rigging' ? .96 : .83);
     } else if (spec.family === 'lob') {
-      if (this.move === 'raidAxe') this.audio.playSfx('fighters/raid-throw', { gain: 1.05 });
+      if (this.move === 'raidAxe') {
+        this.podStart.copy(this.axeGrip());
+        this.audio.playSfx('fighters/raid-throw', { gain: 1.05 });
+      }
+      this.pod!.position.copy(this.podStart);
+      this.pod!.visible = true;
       this.begin('toss', this.move === 'raidAxe' ? .64 : this.move === 'volley' ? .50 : .68);
     } else {
       const rush = spec.family === 'rush';
       if (this.carrotRaid) b.telegraphMesh!.visible = false;
       else (b.telegraphMesh!.material as THREE.MeshBasicMaterial).opacity = .40;
       this.audio.playSfx(bossSound(b.kind, 'impact'), { gain: 1.05 });
-      if (!rush) this.vfx.spawnSlash(b.x, .3, b.z, b.facing, VEGGIES[b.kind].accentColor, 2.5, false);
+      if (!rush || this.carrotRaid || b.kind === 'turnip') {
+        this.vfx.spawnSlash(b.x, .3, b.z, b.facing, VEGGIES[b.kind].accentColor, 2.5, false);
+      }
       this.begin(rush ? 'charge' : 'attack', Math.max(.18, d / (spec.pace ?? (rush ? 13 : 10))));
     }
   }
@@ -291,6 +313,12 @@ export class BossFight<T extends Position> {
         b.x += b.vx * dt; b.z += b.vz * dt;
         b.vx *= Math.pow(.02, dt); b.vz *= Math.pow(.02, dt);
       }
+      if (b.state === 'recover' && this.axeOut && this.pod && b.stateTimer < .34) {
+        const retrieve = clamp(1 - b.stateTimer / .34, 0, 1);
+        this.pod.position.set(b.targetX, this.axePlantHeight, b.targetZ).lerp(this.axeGrip(), retrieve);
+        this.pod.position.y += Math.sin(Math.PI * retrieve) * .8;
+        this.pod.rotation.z = (Math.PI - .35) * (1 - retrieve);
+      }
       if (b.stateTimer <= 0 && b.y === 0) {
         if (this.pod) this.pod.visible = false;
         b.state = 'chase';
@@ -300,11 +328,11 @@ export class BossFight<T extends Position> {
       b.facing = dx >= 0 ? 1 : -1;
       if (b.y > 0) return; // entrance or knock-up, never start a tell in mid-air
       b.attackTimer -= dt;
-      const raidMoves: readonly BossMove[] = b.bossPhase === 2 ? ['raidClap', 'bull', 'raidClap'] : ['raidAxe', 'jab', 'raidAxe'];
+      const raidMoves: readonly BossMove[] = b.bossPhase === 2 ? ['raidCleave', 'bull', 'raidAxe'] : ['raidAxe', 'jab', 'raidAxe'];
       const raidMove = raidMoves[this.raidTurn % raidMoves.length];
       const enraged = REPERTOIRE[b.kind].enraged;
       const next = !mayAttack || b.attackTimer > 0 ? null : this.carrotRaid
-        ? distance <= (raidMove === 'jab' ? 3.7 : 11) ? raidMove : null
+        ? distance <= (TECHNIQUES[raidMove].family === 'sweep' ? 4.0 : 11) ? raidMove : null
         : this.phaseMovePending ? bossMoveInRange(enraged, distance) ? enraged : null
           : chooseBossMove(b.kind, this.move, distance, b.bossPhase === 2, Math.random());
       if (next) {
@@ -340,12 +368,15 @@ export class BossFight<T extends Position> {
       const t = clamp(1 - b.stateTimer / this.duration, 0, 1);
       if (b.state === 'toss') {
         const flight = Math.min(1, t);
-        const handX = this.fromX + b.facing * .8;
         const arrow = this.move === 'volley';
-        this.pod!.position.set(handX + (b.targetX - handX) * flight,
-          (b.scale * 1.15 - .44) * (1 - flight) + Math.sin(Math.PI * flight) * (arrow ? 1.2 : 3.8) + .44,
-          this.fromZ + .1 + (b.targetZ - this.fromZ - .1) * flight);
-        this.pod!.rotation.z = arrow ? (b.facing === 1 ? -.18 : Math.PI + .18) : flight * Math.PI * 2;
+        const axe = this.move === 'raidAxe';
+        const landingY = axe ? this.axePlantHeight : .44;
+        const start = this.podStart;
+        this.pod!.position.set(start.x + (b.targetX - start.x) * flight,
+          (start.y - landingY) * (1 - flight) + Math.sin(Math.PI * flight) * (arrow ? 1.2 : 3.8) + landingY,
+          start.z + (b.targetZ - start.z) * flight);
+        this.pod!.rotation.z = arrow ? (b.facing === 1 ? -.18 : Math.PI + .18) :
+          flight * (axe ? Math.PI * 3 - .35 : Math.PI * 2);
         if (t === 1) this.impact(p, b.targetX, b.targetZ);
       } else {
         const spec = TECHNIQUES[this.move!];

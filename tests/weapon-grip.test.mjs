@@ -1,9 +1,41 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { Vector3 } from 'three';
 import { TOOL_ART, TOOL_CENTER, TOOL_SIZE, weaponPose } from '../src/art/weaponPose.ts';
+import { EQUIPMENT_CELL_SIZE, EQUIPMENT_COLUMNS, EQUIPMENT_IDS } from '../src/art/equipmentArt.ts';
+import { PaperPuppet } from '../src/art/paperPuppet.ts';
 import { WEAPONS } from '../src/data/weapons.ts';
 import { spawnWeaponTrail } from '../src/game/weaponCombat.ts';
 import { COMIC_GRIP } from '../src/art/comicArt.ts';
+
+test('the painted equipment atlas ships all 20 isolated cels for offline play', () => {
+  assert.equal(EQUIPMENT_IDS.length, 20);
+  assert.equal(new Set(EQUIPMENT_IDS).size, EQUIPMENT_IDS.length);
+  const bytes = readFileSync(new URL('../public/art/equipment/weapons.webp', import.meta.url));
+  assert.equal(bytes.toString('ascii', 8, 16), 'WEBPVP8X');
+  assert.ok(bytes[20] & 0x10, 'alpha channel is present');
+  assert.equal(bytes.readUIntLE(24, 3) + 1, EQUIPMENT_COLUMNS * EQUIPMENT_CELL_SIZE);
+  assert.equal(bytes.readUIntLE(27, 3) + 1, EQUIPMENT_IDS.length / EQUIPMENT_COLUMNS * EQUIPMENT_CELL_SIZE);
+});
+
+test('the enemy grip follows the bent cel at and between mesh vertices', () => {
+  const geometry = new PaperPuppet(2);
+  const hand = new Vector3();
+  const rest = new Vector3();
+  geometry.attachment(.77, .71, rest);
+  geometry.pose(.25, -.18, .04);
+  geometry.attachment(.77, .71, hand);
+  assert.ok(hand.distanceTo(rest) > .005);
+
+  const position = geometry.attributes.position;
+  const uv = geometry.attributes.uv;
+  for (let i = 0; i < uv.count; i++) {
+    geometry.attachment(uv.getX(i), 1 - uv.getY(i), hand);
+    assert.ok(hand.distanceTo(new Vector3(position.getX(i), position.getY(i), 0)) < 1e-6);
+  }
+  geometry.dispose();
+});
 
 test('every drawn handle sits in the palm through wind-up, impact and recovery', () => {
   // Local handle coordinates in the sprite drawing, including the grip wrap.

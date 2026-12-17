@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## v0.1-20261214T131056Z — 2026-12-14
+
+- Redrew all four playable fighters with two thin ink hands. Weapons and shields follow the drawn grips in combat, and the workshop previews use the same swing poses.
+- Gave Splash Mountain a new opening film matching its waterslide finale.
+- Made the Carrot Chieftain’s axe stay visible during throws, return to his hand, and carry into both phases of the fight.
+- Repainted Turnip Greenhouse and gave its eyepatched captain a parrot and grounded cutlass attacks.
+
+## v0.1-20261214T114339Z — 2026-12-14
+
+- Enemy weapons pivot in the fighters' drawn hands, preserving the thin ink limbs through swings and throws.
+- Fixed the creation date shown in Finder for macOS app bundles.
+
+## v0.1-20261214T105504Z — 2026-12-14
+
+- Repainted the player and enemy weapons and the pot-lid shield in the fighters' print-comic style. Workshop previews, thrown axes and stars, and the bosses' loose ladle and fork use the same artwork as the held equipment.
+
 ## v0.1-20261214T102416Z — 2026-12-14
 
 - Redrew the enemy crews and bosses in local costumes, including nose-free Viking carrots and pirate turnips. Guards show both their shield and their striking weapon; bruisers fight bare-handed.

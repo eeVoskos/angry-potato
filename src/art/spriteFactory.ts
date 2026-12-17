@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { VeggieKind, WeaponId } from '../types';
 import { TOOL_ART } from './weaponPose';
+import { comicEquipment } from './equipmentArt';
+import { drawnGrip } from './inkGrip';
 import { drawMobCostume, type MobPose } from './mobCostume';
 import { comicHero, comicTexture, comicVeggie } from './comicArt';
 import type { HeroId } from '../data/heroes';
@@ -1261,9 +1263,11 @@ export function createComicHeroTexture(hero: HeroId, mood: PotatoMood, frame?: n
     frame ?? (mood === 'angry' || mood === 'furious' ? 4 : 0);
   const art = comicHero(hero, index);
   if (!art) return undefined;
+  const grips = { weapon: drawnGrip(art), shield: drawnGrip(art, -1) };
   if (mood !== 'furious') {
     const texture = comicTexture(art);
     texture.userData.comicHero = hero;
+    texture.userData.grips = grips;
     return texture;
   }
   const key = `${hero}/${index}`;
@@ -1274,6 +1278,7 @@ export function createComicHeroTexture(hero: HeroId, mood: PotatoMood, frame?: n
     context.drawImage(art, 0, 0, CHAR_SIZE, CHAR_SIZE);
     texture = makeTexture(canvas);
     texture.userData.comicHero = hero;
+    texture.userData.grips = grips;
     furiousComicBodies.set(key, texture);
   }
   return texture;
@@ -1291,6 +1296,8 @@ export function getPotatoPortraitDataUrl(mood: PotatoMood): string {
 // 2. FIVE DISTINCT WEAPONS (256x256, grip near bottom-left, head UP-RIGHT)
 // ============================================================================
 function renderWeaponCanvas(weaponId: WeaponId): HTMLCanvasElement {
+  const painted = comicEquipment(weaponId);
+  if (painted) return painted;
   const cached = weaponCanvasCache.get(weaponId);
   if (cached) return cached;
 
@@ -1676,6 +1683,8 @@ export function getWeaponIconDataUrl(weaponId: WeaponId): string {
 // ============================================================================
 export function createShieldTexture(): THREE.CanvasTexture {
   if (shieldTexCache) return shieldTexCache;
+  const painted = comicEquipment('pot-lid');
+  if (painted) return shieldTexCache = makeTexture(painted);
 
   const canvas = renderStickerSprite(ITEM_SIZE, 0, (ctx) => {
     ctx.beginPath();

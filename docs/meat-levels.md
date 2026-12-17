@@ -1,6 +1,6 @@
 # Authoring Meat Hunt levels
 
-For shared fighter art, animation, power readiness, knockouts and camera behavior, use [the Waterpark decision record](waterpark-decisions.md).
+For the current game design and route summaries, start with [the game design document](../DESIGN.md). For the history of shared fighter art, animation, power readiness, knockouts and camera behavior, see [the Waterpark decision record](waterpark-decisions.md).
 
 ## Rebuild pilot
 

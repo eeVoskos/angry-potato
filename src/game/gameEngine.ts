@@ -333,13 +333,19 @@ export class GameEngine {
     // a restart from the far end of a trail or a switch into Endless.
     this.updateCamera(1);
 
-    this.playTrailMusic();
+    if (mode === 'campaign' && this.activeLevel.isFinalWaterslide) this.audio.stopMusic();
+    else this.playTrailMusic();
     this.audio.preloadFighter(this.activeLevel.enemyKind, true);
 
     if (mode === 'campaign') {
       this.bannerText = this.bannerSubtext = null;
       this.bannerTimer = 0;
-      this.film = new StageFilm(this.container, this.activeLevel, this.audio, mood => familyPortrait(this.player.hero, mood));
+      if (this.activeLevel.isFinalWaterslide) {
+        const { master, sfx } = this.save.getData().volumes;
+        this.film = new WaterslideFilm(this.container, master * sfx, 'opening');
+      } else {
+        this.film = new StageFilm(this.container, this.activeLevel, this.audio, mood => familyPortrait(this.player.hero, mood));
+      }
     } else {
       this.showBanner('ENDLESS VEGGIE COLOSSEUM!', 'Survive endless waves & beat your high score!', 3.0);
     }
@@ -507,7 +513,7 @@ export class GameEngine {
     bodyMesh.position.y = spriteSize * artworkScale * (comic ? COMIC_FOOT_ROW / COMIC_CELL_SIZE - .5 : .48);
     group.add(bodyMesh);
     const equipment = veggieWeapon(kind, isBoss, role);
-    const weapon = comic && equipment ? new EnemyWeapon(equipment, bodyMesh, spriteSize, stats.primaryColor) : undefined;
+    const weapon = comic && equipment ? new EnemyWeapon(equipment, bodyMesh, spriteSize) : undefined;
     if (weapon) weapon.pose(bodyMat.map!.image as HTMLCanvasElement, 'held');
 
     const healthBar = isBoss ? null : new MobHealthBar(scale);
@@ -738,6 +744,7 @@ export class GameEngine {
 
     for (const p of this.standing) {
       p.setMood('happy');
+      poseHeroWeapon(p, this.elapsedSec);
       p.updateSteam(dt);
       const hop = Math.abs(Math.sin(this.elapsedSec * 7.5)) * 1.45;
       p.group.position.set(p.x, hop, p.z);
@@ -873,6 +880,7 @@ export class GameEngine {
       if (this.film.update(dt, controls.some(c => c.jumpPressed || c.lightAttackPressed))) {
         this.film.close();
         this.film = null;
+        if (this.activeLevel.isFinalWaterslide) this.playTrailMusic();
       }
       return;
     }
@@ -1841,19 +1849,6 @@ export class GameEngine {
 
     const comic = bodyMat.map?.userData.comicFighter;
     const move = e.isBoss && this.bossFight?.move;
-    if (e.weapon && bodyMat.map) {
-      const throwable = !e.isBoss && (e.role === 'thrower' && e.kind === 'carrot' || e.role !== 'guard' && e.kind === 'pepper');
-      const axeAway = e.kind === 'carrot' && (e.bossPhase === 2 ||
-        move === 'raidAxe' && (e.state === 'toss' || e.state === 'recover'));
-      const separated = e.isBoss && (axeAway || e.kind === 'pepper' && e.state === 'toss');
-      const swing = e.isBoss ? e.state === 'attack' :
-        e.state === 'attack' && (e.role !== 'thrower' || e.kind === 'radish' || e.kind === 'turnip');
-      const action = e.role ? veggieRoleStats(e.kind, e.role).action : MOB[e.kind].action;
-      const progress = e.isBoss && this.bossFight ? this.bossFight.progress : 1 - e.stateTimer / action;
-      e.weapon.pose(bodyMat.map.image as HTMLCanvasElement,
-        separated || throwable && e.state === 'attack' ? 'away' :
-          e.state === 'windup' ? 'tell' : swing ? 'swing' : 'held', progress);
-    }
     const height = e.y + entryHop;
     const bob = height <= 0.05 && walking ? Math.abs(Math.sin(e.walkPhase)) * (comic ? .025 : .14) : 0;
     const wobble =
@@ -1892,6 +1887,17 @@ export class GameEngine {
     const squashX = 1 / Math.sqrt(squashY);
     const stride = walking ? Math.sin(e.walkPhase) * (comic ? .27 : 1) : 0;
     (e.bodyMesh.geometry as PaperPuppet).pose(stride, lean + stride * .045, height > .1 && !comic ? .1 : 0);
+    if (e.weapon && bodyMat.map) {
+      const throwable = !e.isBoss && (e.role === 'thrower' && e.kind === 'carrot' || e.role !== 'guard' && e.kind === 'pepper');
+      const separated = e.isBoss && (this.bossFight?.axeOut || e.kind === 'pepper' && e.state === 'toss');
+      const swing = e.isBoss ? e.state === 'attack' || e.state === 'charge' && (e.kind === 'carrot' || e.kind === 'turnip') :
+        e.state === 'attack' && (e.role !== 'thrower' || e.kind === 'radish' || e.kind === 'turnip');
+      const action = e.role ? veggieRoleStats(e.kind, e.role).action : MOB[e.kind].action;
+      const progress = e.isBoss && this.bossFight ? this.bossFight.progress : 1 - e.stateTimer / action;
+      e.weapon.pose(bodyMat.map.image as HTMLCanvasElement,
+        separated || throwable && e.state === 'attack' ? 'away' :
+          e.state === 'windup' ? 'tell' : swing ? 'swing' : 'held', progress);
+    }
     e.group.position.set(e.x, height + bob, e.z);
     e.group.scale.set(e.facing * squashX, squashY, 1);
     e.group.rotation.z = wobble * (comic ? .35 : 1);

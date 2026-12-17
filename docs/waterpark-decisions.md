@@ -2,7 +2,7 @@
 
 **Reference build:** Git tag `v1.0.0`, commit `ec576b5fce500011678577f0d52f91f2d8764e29`. This is the original ten-stage Waterpark Trail. Compare a new chapter to **playing Waterpark**, not just its portraits, config values or test results. For a like-for-like weapon comparison, equip the **Slugger Bat** in Waterpark’s workshop (unlocked after stage 1).
 
-This is the game-wide decision record for combat, story, art, and sound. Keep level-specific tuning in the linked notes. Mark a new idea as **pilot** until the family has played it; add what they noticed and what changed rather than treating an asset or successful simulation as approval.
+Start with [the game design document](../DESIGN.md) for the current baseline. This file keeps the playtest decision history and asset index; dated pilots can describe superseded behavior. Keep level-specific tuning in the linked notes. Mark a new idea as **pilot** until the family has played it; add what they noticed and what changed rather than treating an asset or successful simulation as approval.
 
 ## Decisions from the December 4–10 playtests
 
@@ -107,13 +107,13 @@ Waterpark introduces the home crew's ranged fighter, then its guard, then its br
 
 | Waterpark stage | Landmarks | Boss moves |
 | --- | --- | --- |
-| Carrot Patch | Rows, washing shed, weighbridge | Stuck Axe, Quick Jab; Leaping Clap and Bull Rush at half health |
+| Carrot Patch | Rows, washing shed, weighbridge | Stuck Axe, Viking Axe Chop; Double Cleave and Axe Rush at half health |
 | Parsnip Pantry | Pirate counter, mixing station, copper oven | Boarding Flurry, Lid Counter, Rigging Swing |
 | Onion Cellar | Barrel racks, basket hoist, preserves | Barrel Vault, Tear Puffs, Slipped Landing |
 | Sprout Meadow | Clover, leaf bridge, bellflower derby | Banked Roll, Bellflower Hop, Overroll |
 | Broccoli Forest | Hollow trunk, vine boxing ring, Crown Tree | One–Two, Haymaker, Rope Rebound |
 | Radish Backyard | Picnic, toy racetrack, croquet | Starting Dash, Hairpin Skid, Last Lap |
-| Turnip Greenhouse | Glass, terracotta, sunken ring | Deck Stomp, Boarding Rush, Second Stomp |
+| Turnip Greenhouse | Sprouting trays, watering station with ship's wheel, sun medallion | Cutlass Sweep, Boarding Lunge, Captain’s Riposte |
 | Pepper Volcano | Cinder flats, open caldera | Cinder Cross, Smoke Dash, Caldera Vents |
 | Eggplant Castle | Ramparts, chains, pennants | Royal Counter, Pennant Thrust, Gate Crash |
 | Splash Mountain | Pool deck, bridge, candy-striped slide | Boardwalk Volley, Slide Dive, Wave-Pool Run |
@@ -126,7 +126,7 @@ The rear limit for fighters leaves room for boots and shadows in front of scener
 
 **Cast:** Every Waterpark Story stage fights only its own vegetable, including the local ranged, guard and bruiser variants. Other vegetables can join as escorts once the final Celery fight starts. The Eggplant King is the only crowned character. Endless keeps its mixed roster and rotating bosses.
 
-The final swim-ring ride is a skippable 1080p Gemini Omni film packaged locally. Finishing or skipping it leads to the credits; the game's shared victory and unlock state is saved by the boss knockout. Hide the cursor in active play so a parked controller-session pointer doesn't cover the action; menus keep their usual pointer.
+Splash Mountain opens with a skippable 1080p Gemini Omni film: Celery puts on the stolen ring and blocks the slide. Its wordless action and palette use the [final swim-ring ride](../public/video/waterslide-finale.mp4) as reference. The other stage intros retain their story beats. Finishing or skipping the finale leads to the credits; shared victory and unlock state is saved by the boss knockout. Hide the cursor in active play so a parked controller-session pointer doesn't cover the action; menus keep their usual pointer.
 
 **Layered scenery:** The padded paintings read as stacked strips in the family playtest; the gradient above the floor looked like a gap. A four-layer trial (distance, scenery, props and floor) still exposed a join when the fighting ground scrolled separately. Interior stages keep their enclosed ceilings, and the train's distant hills also move while its camera is held.
 
@@ -148,22 +148,29 @@ The family still found bosses slow and too similar. The [Meat Hunt rebuild](meat
 
 | Boss | What the player learns |
 | --- | --- |
-| Carrot Chieftain | **Go around the shield.** He plants it and chops a marked wedge. The axe lodges within reach of the flank. At half health he drops the shield and uses two separately telegraphed claps across the lane in place of the distant charge. |
+| Carrot Chieftain | **Go around the shield.** The thrown axe leaves his drawn hand, sticks on the marked ground, then visibly returns after the opening. He chops with that same axe and drops only the shield at half health. Double Cleave has a fresh tell for each hit. |
 | Evil Celery | **Read the water.** A lever sends a visible low wave down a lane with a dry route left open. He struggles with the stolen ring at the dry edge. Later he follows the wave with a separately marked slide dive and gets wedged in the ring. Portable props allow the pattern to work in Endless. |
+| Captain Turnip | **Bait the blade.** The eye-patched captain keeps his parrot perched on his shoulder. Close play brings a cutlass sweep and a parry; distance brings a grounded boarding lunge. Step off the marked line and punish his recovery. |
 
-Ideas for later fights: a swung pan leaves the Parsnip pirate tangled in rigging; Onion slips on his own tears; Sprout’s bent leaf points to his next bounce; the Broccoli boxer exposes his ribs when a haymaker misses; Radish’s wicket circuit has an inside shortcut; Turnip’s raised foot tells which half of the ring is safe; Pepper’s cooling vents mark the route back in; the Eggplant King has to haul up a fallen portcullis.
+Ideas for later fights: a swung pan leaves the Parsnip pirate tangled in rigging; Onion slips on his own tears; Sprout’s bent leaf points to his next bounce; the Broccoli boxer exposes his ribs when a haymaker misses; Radish’s wicket circuit has an inside shortcut; Pepper’s cooling vents mark the route back in; the Eggplant King has to haul up a fallen portcullis.
 
 ## Print-comic character playtest
 
 The family found the white-edged fighters too much like stickers. The first redraw blended with the painted scenery but looked too human. Big squash-and-stretch in the next pass made Carrot's throw hard to follow. The approved direction uses simple ink eyes and brows, hard-edged spot colors, and small changes of pose. Keep the shape of the food recognizable through the step or swing. The family chose the younger red-headband Potato after comparing him with the rounder hero at the same camera scale and timing.
 
-Use Nano Banana 3 drawings from the [fighter atlases](../public/art/fighters) for the four playable heroes, each Waterpark vegetable role, Meat Hunt’s stage crews, and the bosses. Separate the hero’s armed limb and weapon in the shared rig so its drawing can still grip all five weapons. Creature art should retain the silhouette of shields, bare fists and thrown props; only the Eggplant boss has a crown. On-screen movement keeps its usual attack timing, tells, hit and KO feedback. Measure the stance and expression at couch scale before tuning the drawings further.
+Use Nano Banana 3 drawings from the [fighter atlases](../public/art/fighters) for the four playable heroes, each Waterpark vegetable role, Meat Hunt’s stage crews, and the bosses. Draw both hero hands as short ink limbs in each cel, shifting them with the ready, stepping, wind-up and strike poses. The shared rig mounts the weapon behind the drawn hand and the shield on the other; the workshop uses the same attack cels and grip. Creature art should retain the silhouette of shields, bare fists and thrown props; only the Eggplant boss has a crown. On-screen hero movement keeps its usual attack timing, tells, hit and KO feedback.
 
 **Family follow-up:** The first full-cast build still looked too human, and the fighters looked smaller in gameplay. In the enemy redraw, an ingredient is the whole body: print small eye and mouth marks directly onto the food, leave noses off, and use short ink dashes for limbs. The carrot is one orange taper with its tip pointing down between its feet; its face has no drawn or protruding nose. Keep the local shields and signature boss props readable. Match the solid standing heights of the old sticker art with uniform scale and preserve the feet’s ground anchor; this is display size, not a change to attack reach or collision.
 
 **Cousins and equipment:** Fries reads as a red takeaway carton with long gold fries above the rim, a bow tie and a face on the packet. Crisp is one thin, wavy golden chip with a curled edge and a small mint bib. Keep those silhouettes distinct from Potato in every pose. Use the same flat inks for all five weapons and the pot-lid shield; the plain red-wrapped bat matches the hero preview. Center each handle in its existing grip, and fit the two cousins’ shoulders to their drawings in the workshop and in combat.
 
 **Release crew redraw:** The sticker-height fit still looked too small in play. Increase solid standing heights by at least 16%, with separate minimums for regulars, bruisers and bosses in both chapters. Keep the feet planted and leave reach, collision and timing at their established values. Redraw the crews as food shapes in local dress. Carrots wear Viking gear; Turnips are greenhouse deck pirates (superseding their sumo costumes). Parsnips remain pantry galley pirates. Arm the scouts and small fighters, mount the striking implement on the shield guard's free side, and keep regular bruisers bare-handed. The Broccoli champion uses boxing gloves. Separately animated props still take over when the signature move throws, lodges or drives them.
+
+**Weapon art follow-up:** The clean geometric weapons looked out of place beside the fighters. Use the cast's actual cels as the reference for equipment: warm uneven ink, worn edges, flat spot-color shadows, and silhouettes readable from the couch. The [shared atlas](../public/art/equipment/weapons.webp) supplies the five player weapons, the pot-lid shield, and every armed enemy's implement. Reuse the same drawing in the workshop, on the fighter, and in a throw or separated boss prop. The redraw fits the existing palm anchors and doesn't change the combat rules.
+
+**Enemy grips:** Keep the thin ink arms and legs in the fighter cels. The held weapon pivots at the drawn hand and sits behind its ink. Don't layer a new arm or glove onto the enemy to hold it; when the weapon leaves the hand, the original limb is still visible.
+
+**Turnip scenery:** The greenhouse is one continuous terracotta-and-copper painting with clear paving across the walk belt and a muted distant parallax layer through the glass. Preserve the three landmarks and keep all pots, ropes and crates at the back of the scene.
 
 ## Before calling a new area ready
 

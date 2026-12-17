@@ -98,7 +98,7 @@ export class MeatActor {
     this.performer.add(this.body);
     const equipment = meatWeapon(m.kind, m.stage);
     if (comic && equipment) {
-      this.weapon = new EnemyWeapon(equipment, this.body, 1, spec.ink);
+      this.weapon = new EnemyWeapon(equipment, this.body, 1);
     }
     this.tell = plane(1, 1, { map: poses?.marker ?? mobInk('lane') });
     this.shadow.rotation.x = this.tell.rotation.x = -Math.PI / 2;
@@ -108,7 +108,7 @@ export class MeatActor {
     this.tell.scale.set(spec.length / PIXELS, 2 * spec.lane / LANE_PIXELS, 1);
     this.root.add(this.shadow, this.tell, this.trail, this.performer);
     this.health = isMeatBoss(m.kind) ? null : new MobHealthBar(spec.width / 90);
-    this.parts = [this.trail, this.body, ...(this.weapon?.parts ?? [])];
+    this.parts = this.weapon ? [this.trail, this.weapon.mesh, this.body] : [this.trail, this.body];
     if (this.health) {
       this.root.add(this.health);
       this.parts.push(...paperParts(this.health));
@@ -276,13 +276,6 @@ export class MeatActor {
           m.action === 'hurt' || m.action === 'stunned' ? 'hurt' : 'standing';
       const drawing = comicMeat(m.kind, m.stage, pose);
       this.body.material.map = drawing ? comicTexture(drawing) : this.standing;
-      // The barrel, ladle and carving fork have their own moving arena art.
-      const move = m.special?.move;
-      const stagedTool = spoonApart || move === 'cross' && (m.action === 'attack' || m.action === 'stunned');
-      const swing = m.action === 'attack' && (!move || MOVES[move].motion === 'sweep' || move === 'parade');
-      this.weapon?.pose(drawing ?? this.standing.image as HTMLCanvasElement,
-        roll || stagedTool || barrel && m.action === 'windup' || this.burst ? 'away' :
-          m.action === 'windup' ? 'tell' : swing ? 'swing' : 'held', p);
     }
     switch (m.action) {
       case 'entry':
@@ -474,6 +467,15 @@ export class MeatActor {
       if (walking) lift *= .30;
     }
     this.body.geometry.pose(stride, lean, lift > .15 && !this.comic ? .08 : 0);
+    if (this.weapon && this.body.material.map) {
+      // The barrel, ladle and carving fork have their own moving arena art.
+      const move = m.special?.move;
+      const stagedTool = spoonApart || move === 'cross' && (m.action === 'attack' || m.action === 'stunned');
+      const swing = m.action === 'attack' && (!move || MOVES[move].motion === 'sweep' || move === 'parade');
+      this.weapon.pose(this.body.material.map.image as HTMLCanvasElement,
+        roll || stagedTool || barrel && m.action === 'windup' || this.burst ? 'away' :
+          m.action === 'windup' ? 'tell' : swing ? 'swing' : 'held', p);
+    }
     this.body.visible = this.shadow.visible = !this.burst;
     // Squash in the vertical stage axis, after the body topples. Squashing
     // the rotated drawing's local Y would push its long edge under the deck.

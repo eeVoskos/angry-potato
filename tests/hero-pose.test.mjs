@@ -21,8 +21,9 @@ test('the moving hero shows anger building, stays aflame while ready, and cools 
   const ring = { ...part(), material: {} };
   const geometry = { pose(stride, lean, lift) { this.lastPose = [stride, lean, lift]; } };
   const rig = {
-    weaponId: 'bat', bodyMesh: { ...part(), geometry }, angerRingMesh: ring,
-    group: part(), shadowMesh: part(), shieldMesh: part(), upperArm: part(), forearm: part(), weaponPivot: part(),
+    weaponId: 'bat', bodyMesh: { ...part(), geometry, material: {} }, angerRingMesh: ring,
+    group: part(), shadowMesh: part(), shieldMesh: part(),
+    legacyArms: { upper: part(), forearm: part() }, weaponPivot: part(),
     setMood(mood) { this.mood = mood; }, updateSteam: createSteamAnimation(puffs),
   };
   const pose = { x: 3, y: 0, z: -2, facing: -1, walkPhase: Math.PI / 2, anger: 0 };

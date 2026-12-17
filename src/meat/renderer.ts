@@ -169,7 +169,12 @@ export class BrawlRenderer {
     rig.shadowMesh.renderOrder = -2001;
     rig.angerRingMesh.renderOrder = -1998;
     this.scene.add(rig.root, seatRing);
-    actor = { rig, seatRing, look, id: 1000000 + h.slot, z: h.z, parts: paperParts(rig.group),
+    const parts = paperParts(rig.group);
+    if (rig.usesComicCels) {
+      parts.splice(parts.indexOf(rig.weaponMesh), 1);
+      parts.splice(parts.indexOf(rig.bodyMesh), 0, rig.weaponMesh);
+    }
+    actor = { rig, seatRing, look, id: 1000000 + h.slot, z: h.z, parts,
       hp: h.hp, anger: h.anger, progress: 0, frame: this.frame };
     this.heroes.set(h.slot, actor);
     return actor;

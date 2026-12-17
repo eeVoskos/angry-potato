@@ -1,17 +1,23 @@
 import { FilmStrip } from './filmStrip';
 
+const films = {
+  opening: { file: 'splash-mountain-opening', label: 'Potato confronts Celery at the foot of the slide', limit: 12 },
+  finale: { file: 'waterslide-finale', label: 'Potato recovers the swim ring and splashes down the slide', limit: 15 },
+} as const;
+
 export class WaterslideFilm {
   private readonly video = document.createElement('video');
   private readonly strip: FilmStrip;
   private failed = false;
   private closed = false;
 
-  constructor(container: HTMLElement, volume: number) {
-    this.video.src = './video/waterslide-finale.mp4';
+  constructor(container: HTMLElement, volume: number, chapter: keyof typeof films = 'finale') {
+    const film = films[chapter];
+    this.video.src = `./video/${film.file}.mp4`;
     this.video.playsInline = true;
     this.video.volume = volume;
     this.video.disablePictureInPicture = true;
-    this.strip = new FilmStrip(container, 'Potato recovers the swim ring and splashes down the slide', this.video, 15);
+    this.strip = new FilmStrip(container, film.label, this.video, film.limit);
     this.video.play().catch(() => {
       if (this.closed) return;
       // Some browsers require a fresh gesture for playback with sound.

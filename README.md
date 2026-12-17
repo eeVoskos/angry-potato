@@ -51,7 +51,7 @@ Meat Hunt’s eight-stage rescue:
 
 Hold revive beside a downed partner for **1.5 seconds**. Between fights, move right together. In Meat Hunt, another controller can also press Start during travel to join. If a pad disconnects, reconnect and press Start to reclaim its number, or return to the workshop to change the party. Meat Hunt also offers a checkpoint retry with the remaining party.
 
-For the hero, assets and combat behavior every chapter inherits, see [What carries forward from Waterpark](docs/waterpark-decisions.md). To add an encounter or stage, see [Authoring Meat Hunt levels](docs/meat-levels.md).
+The [game design document](DESIGN.md) is the shared reference for gameplay, story, levels, art, audio, UX and open decisions. See [What carries forward from Waterpark](docs/waterpark-decisions.md) for playtest history and [Authoring Meat Hunt levels](docs/meat-levels.md) to add an encounter or stage.
 
 ## Test and build
 

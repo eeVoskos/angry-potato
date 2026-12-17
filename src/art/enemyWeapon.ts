@@ -1,14 +1,23 @@
 import * as THREE from 'three';
 import type { EnemyWeaponId } from '../data/enemyEquipment.ts';
-import { createWeaponArm, createWeaponHand, makeTexture } from './spriteFactory';
+import { makeTexture } from './spriteFactory';
+import { comicEquipment, ENEMY_GRIP } from './equipmentArt';
+import type { PaperPuppet } from './paperPuppet';
+import { drawnGrip } from './inkGrip';
 
-const size = 160, gripX = 78, gripY = 114;
+const size = 160, gripX = size * ENEMY_GRIP.u, gripY = size * ENEMY_GRIP.v;
 const ink = '#3b2b37', steel = '#aad1c6', darkSteel = '#587d7c', wood = '#c59451', binding = '#9e513f';
 const drawings = new Map<EnemyWeaponId, THREE.CanvasTexture>();
 
 export function enemyWeaponInk(kind: EnemyWeaponId) {
   const cached = drawings.get(kind);
   if (cached) return cached;
+  const painted = comicEquipment(kind);
+  if (painted) {
+    const texture = makeTexture(painted);
+    drawings.set(kind, texture);
+    return texture;
+  }
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const c = canvas.getContext('2d')!;
@@ -92,57 +101,31 @@ export function enemyWeaponInk(kind: EnemyWeaponId) {
   return texture;
 }
 
-const grips = new WeakMap<HTMLCanvasElement, number>();
-function gripShoulder(canvas: HTMLCanvasElement): number {
-  const found = grips.get(canvas);
-  if (found !== undefined) return found;
-  const w = canvas.width, h = canvas.height;
-  const y = Math.round(h * .61);
-  const data = canvas.getContext('2d')!.getImageData(0, y, w, 1).data;
-  let x = Math.round(w * .72);
-  while (x > w * .5 && data[x * 4 + 3] < 200) x--;
-  const offset = Math.max(.06, x / w - .5);
-  grips.set(canvas, offset);
-  return offset;
-}
-
 export type EquipmentPose = 'held' | 'tell' | 'swing' | 'away';
 
-/** Separate grip and implement, mounted on the actor's right (facing) side. */
+/** Rotate the implement around the hand already painted into each cel. */
 export class EnemyWeapon {
-  readonly parts: THREE.Mesh[];
-  private readonly pivot = new THREE.Group();
-  private readonly arm: THREE.Mesh;
-  constructor(kind: EnemyWeaponId, body: THREE.Mesh, private readonly units: number, color: string) {
-    const plane = (extent: number, map: THREE.Texture) => new THREE.Mesh(new THREE.PlaneGeometry(extent, extent),
-      new THREE.MeshBasicMaterial({
-        map, transparent: true, alphaTest: .06, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
-      }));
+  readonly mesh: THREE.Mesh;
+
+  constructor(kind: EnemyWeaponId, private readonly body: THREE.Mesh<PaperPuppet>, units: number) {
     const extent = units * .92;
-    const tool = plane(extent, enemyWeaponInk(kind));
-    tool.position.set(extent * (.5 - gripX / size), extent * (gripY / size - .5), .10);
-    const hand = plane(.18 * units, createWeaponHand(color, binding));
-    hand.position.z = .14;
-    this.arm = plane(1, createWeaponArm(color, binding));
-    this.arm.position.z = .12;
-    this.pivot.add(tool, hand);
-    body.add(this.arm, this.pivot);
-    this.parts = [this.arm, tool, hand];
+    const geometry = new THREE.PlaneGeometry(extent, extent);
+    geometry.translate(extent * (.5 - ENEMY_GRIP.u), extent * (ENEMY_GRIP.v - .5), 0);
+    const material = new THREE.MeshBasicMaterial({
+      map: enemyWeaponInk(kind), transparent: true, alphaTest: .06, depthWrite: false,
+      side: THREE.DoubleSide, forceSinglePass: true,
+    });
+    this.mesh = new THREE.Mesh(geometry, material);
+    this.mesh.position.z = -.035;
+    body.add(this.mesh);
   }
 
   pose(drawing: HTMLCanvasElement, pose: EquipmentPose, progress = 0) {
-    this.pivot.visible = this.arm.visible = pose !== 'away';
-    if (!this.pivot.visible) return;
+    this.mesh.visible = pose !== 'away';
+    const { u, v } = drawnGrip(drawing);
+    this.body.geometry.attachment(u, v, this.mesh.position);
+    if (!this.mesh.visible) return;
     const p = Math.max(0, Math.min(1, progress));
-    const turn = pose === 'tell' ? .72 : pose === 'swing' ? .45 - 1.5 * Math.sin(p * Math.PI * .5) : -.18;
-    const x = this.units * (pose === 'tell' ? .25 : pose === 'swing' ? .37 + .12 * Math.sin(p * Math.PI) : .39);
-    const y = this.units * (pose === 'tell' ? .04 : -.13 + .05 * (pose === 'swing' ? Math.sin(p * Math.PI) : 0));
-    this.pivot.position.set(x, y, 0);
-    this.pivot.rotation.z = turn;
-    const shoulder = gripShoulder(drawing) * this.units;
-    const baseY = -.11 * this.units, dx = x - shoulder, dy = y - baseY;
-    this.arm.position.set((shoulder + x) / 2, (baseY + y) / 2, .08);
-    this.arm.rotation.z = Math.atan2(dy, dx);
-    this.arm.scale.set(Math.hypot(dx, dy) + .11 * this.units, .13 * this.units, 1);
+    this.mesh.rotation.z = pose === 'tell' ? .72 : pose === 'swing' ? .45 - 1.5 * Math.sin(p * Math.PI * .5) : -.18;
   }
 }

@@ -12,6 +12,7 @@ import { HEAVY_COST } from './game/combatBalance';
 import { AlleySession } from './meat/alleySession';
 import { getLanguage, setLanguage, t } from './i18n/index';
 import { loadComicArt } from './art/comicArt';
+import { loadEquipmentArt } from './art/equipmentArt';
 
 function bootstrap(): void {
   const canvasContainer = document.getElementById('canvas-container') as HTMLElement;
@@ -147,4 +148,4 @@ function bootstrap(): void {
   checkOrientation();
 }
 
-void loadComicArt().then(bootstrap);
+void Promise.all([loadComicArt(), loadEquipmentArt()]).then(bootstrap);

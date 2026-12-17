@@ -1,8 +1,8 @@
 {
-  "hero-angry": [1],
-  "hero-crisp": [1.0296],
-  "hero-fries": [0.9906],
-  "hero-sweet": [1],
+  "hero-angry": [0.9714],
+  "hero-crisp": [0.8093],
+  "hero-fries": [0.9953],
+  "hero-sweet": [0.9953],
   "meat-baron": [1.1534],
   "meat-bubbling-stew-cellar": [1.1561,1.1876,1.0471,1.1364],
   "meat-charcoal-volcano-steakhouse": [1.0081,1.1346,1.2223,1.0108],
@@ -24,5 +24,5 @@
   "veg-pepper": [1,0.9954,1,1.086],
   "veg-radish": [1.0698,1.0648,1.0698,1.1033],
   "veg-sprout": [0.9052,0.801,0.8785,0.9814],
-  "veg-turnip": [0.9213,0.9907,0.986,0.9628]
+  "veg-turnip": [0.9213,0.9907,0.986,0.9673]
 }

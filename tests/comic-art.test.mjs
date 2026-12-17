@@ -20,6 +20,13 @@ test('the offline cast includes all four heroes, all stage crews and the special
   assert.deepEqual(Object.keys(fighterFit).sort(), [...COMIC_ATLASES].sort());
   for (const name of COMIC_ATLASES) {
     const bytes = readFileSync(new URL(`../public/art/fighters/${name}.webp`, import.meta.url));
+    if (bytes.toString('ascii', 8, 16) === 'WEBPVP8L') {
+      const lossless = bytes.readUInt32LE(21);
+      assert.equal((lossless & 0x3fff) + 1, COMIC_CELL_SIZE * 4, name);
+      assert.equal((lossless >>> 14 & 0x3fff) + 1, COMIC_CELL_SIZE * 2, name);
+      assert.ok(lossless & (1 << 28), name);
+      continue;
+    }
     assert.equal(bytes.toString('ascii', 8, 16), 'WEBPVP8X', name);
     assert.ok(bytes[20] & 0x10, `Missing alpha: ${name}`);
     assert.equal(bytes.readUIntLE(24, 3) + 1, COMIC_CELL_SIZE * 4, name);

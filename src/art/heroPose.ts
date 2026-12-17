@@ -74,10 +74,23 @@ export function poseHeroWeapon(rig: HeroRig, elapsedSec: number, pose?: HeroPose
   const wrist = weaponPose(pose?.attackType ?? 'none', WEAPONS[rig.weaponId].heavyStyle,
     pose?.attackProgress ?? 0, pose?.comboStep ?? 0, Math.sin(elapsedSec * 5.5) * (rig.usesComicCels ? .35 : 1),
     pose?.blocking, lean, rig.shoulderU);
-  segment(rig.upperArm, wrist.shoulder, wrist.elbow, .07);
-  segment(rig.forearm, wrist.elbow, wrist.hand, .10);
-  rig.weaponPivot.position.set(wrist.hand.x, wrist.hand.y, .14);
-  rig.weaponPivot.rotation.z = wrist.angle;
+  const { bodyMesh, weaponPivot, shieldMesh, legacyArms } = rig;
+  const grips = bodyMesh.material.map?.userData.grips;
+  if (grips) {
+    bodyMesh.geometry.attachment(grips.weapon.u, grips.weapon.v, weaponPivot.position);
+    weaponPivot.position.z = -.035;
+    if (pose?.blocking) {
+      bodyMesh.geometry.attachment(grips.shield.u, grips.shield.v, shieldMesh.position);
+      shieldMesh.position.z = .24;
+      bodyMesh.updateMatrix();
+      shieldMesh.position.applyMatrix4(bodyMesh.matrix);
+    }
+  } else if (legacyArms) {
+    segment(legacyArms.upper, wrist.shoulder, wrist.elbow, .07);
+    segment(legacyArms.forearm, wrist.elbow, wrist.hand, .10);
+    weaponPivot.position.set(wrist.hand.x, wrist.hand.y, .14);
+  }
+  weaponPivot.rotation.z = wrist.angle;
 }
 
 const walkCels = [1, 2, 3, 2] as const;

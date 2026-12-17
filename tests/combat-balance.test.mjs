@@ -17,10 +17,10 @@ test('a blast breaks up a healthy crowd and finishes a wounded enemy', () => {
 });
 
 test('bosses teach their signature, pick valid alternatives and offer an opening after every sequence', () => {
-  // Walking in from the side, Turnip must finish closing the gap before planting its feet.
-  const stompReach = TECHNIQUES.aftershock.radius;
-  assert.equal(chooseBossMove('turnip', null, stompReach + .1, false, .5), null);
-  assert.equal(chooseBossMove('turnip', null, stompReach, false, .5), 'aftershock');
+  // The captain opens with a close cutlass sweep and never jumps or stomps.
+  assert.equal(chooseBossMove('turnip', null, 4.2, false, .5), null);
+  assert.equal(chooseBossMove('turnip', null, 4, false, .5), 'captainCut');
+  assert.ok(Object.values(REPERTOIRE.turnip).every(move => ['sweep', 'rush'].includes(TECHNIQUES[move].family)));
   for (const kind of Object.keys(VEGGIES)) {
     const book = REPERTOIRE[kind];
     assert.equal(chooseBossMove(kind, null, 2, false, .8), book.signature);

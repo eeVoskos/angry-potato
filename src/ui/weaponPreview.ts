@@ -1,6 +1,8 @@
 import { createPotatoTexture, createWeaponArm, createWeaponHand, createWeaponTexture } from '../art/spriteFactory';
-import { comicDisplayScale, COMIC_GRIP } from '../art/comicArt';
+import { comicDisplayScale, comicHero, COMIC_GRIP } from '../art/comicArt';
 import { COMIC_HERO_SUPPORT } from '../art/heroRig';
+import { heroComicCel } from '../art/heroPose';
+import { drawnGrip } from '../art/inkGrip';
 import { TOOL_CENTER, TOOL_SIZE, weaponPose, type Point } from '../art/weaponPose';
 import { t } from '../i18n/index';
 import type { HeroId } from '../data/heroes';
@@ -36,8 +38,9 @@ export function animateWeaponPreview(canvas: HTMLCanvasElement, weapon: WeaponDe
   const c = canvas.getContext('2d')!;
   const tool = createWeaponTexture(weapon.id).image;
   const { skin, shade, shoulderU } = COMIC_GRIP[hero];
-  const arm = createWeaponArm(skin, shade).image;
-  const hand = createWeaponHand(skin, shade).image;
+  const comic = comicHero(hero, 0);
+  const arm = comic ? null : createWeaponArm(skin, shade).image;
+  const hand = comic ? null : createWeaponHand(skin, shade).image;
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const start = performance.now();
   function sprite(image: HTMLCanvasElement, x: number, y: number, w: number, h: number, angle = 0) {
@@ -49,7 +52,7 @@ export function animateWeaponPreview(canvas: HTMLCanvasElement, weapon: WeaponDe
     c.restore();
   }
   function segment(a: Point, b: Point) {
-    sprite(arm, (a.x + b.x) / 2, (a.y + b.y) / 2, Math.hypot(b.x - a.x, b.y - a.y) + .10,
+    sprite(arm!, (a.x + b.x) / 2, (a.y + b.y) / 2, Math.hypot(b.x - a.x, b.y - a.y) + .10,
       .20, Math.atan2(b.y - a.y, b.x - a.x));
   }
   function draw(now: number) {
@@ -66,13 +69,28 @@ export function animateWeaponPreview(canvas: HTMLCanvasElement, weapon: WeaponDe
     const artworkScale = comicDisplayScale(body);
     c.translate(0, COMIC_HERO_SUPPORT * artworkScale);
     c.scale(artworkScale, artworkScale);
-    sprite(body, 0, 0, 2.2, 2.2);
-    segment(pose.shoulder, pose.elbow);
-    segment(pose.elbow, pose.hand);
-    c.translate(pose.hand.x, pose.hand.y);
-    c.rotate(pose.angle);
-    sprite(tool, TOOL_CENTER.x, TOOL_CENTER.y, TOOL_SIZE, TOOL_SIZE);
-    sprite(hand, 0, 0, .42, .42);
+    if (comic) {
+      const frame = heroComicCel({
+        x: 0, y: 0, z: 0, facing: 1, anger: 0,
+        attackType: striking ? 'heavy' : 'none', attackProgress: progress,
+      });
+      const cel = frame === undefined ? body : comicHero(hero, frame) ?? body;
+      const { u, v } = drawnGrip(cel);
+      c.save();
+      c.translate((u - .5) * 2.2, (.5 - v) * 2.2);
+      c.rotate(pose.angle);
+      sprite(tool, TOOL_CENTER.x, TOOL_CENTER.y, TOOL_SIZE, TOOL_SIZE);
+      c.restore();
+      sprite(cel, 0, 0, 2.2, 2.2);
+    } else {
+      sprite(body, 0, 0, 2.2, 2.2);
+      segment(pose.shoulder, pose.elbow);
+      segment(pose.elbow, pose.hand);
+      c.translate(pose.hand.x, pose.hand.y);
+      c.rotate(pose.angle);
+      sprite(tool, TOOL_CENTER.x, TOOL_CENTER.y, TOOL_SIZE, TOOL_SIZE);
+      sprite(hand!, 0, 0, .42, .42);
+    }
     if (!still) requestAnimationFrame(draw);
   }
   draw(start);

@@ -9,11 +9,21 @@ import {
 } from './kitchenMoves';
 import { drawKitchenProp, paintKitchenRoute } from './kitchenTells';
 import { PEPPER_SWEEP, SKATE_TRACE_END } from './kitchenCrews';
+import { comicEquipment } from '../art/equipmentArt';
 
 type Sticker = ReturnType<typeof plane>;
 type Prop = 'bumper' | 'plates' | 'plate' | 'fries' | 'peppercorn' | 'spoon' | 'switch' | 'fork' | 'trace' | 'crack' | 1 | 2 | 3;
 
 function propArt(kind: Prop) {
+  if (kind === 'fork' || kind === 'spoon') {
+    const tool = comicEquipment(kind);
+    if (tool) return canvasArt(72, 72, c => {
+      // Turn the held weapon end down into the marked sweep or stuck pose.
+      c.translate(38, 28);
+      c.rotate(2.5);
+      c.drawImage(tool, -41, -41, 82, 82);
+    });
+  }
   return canvasArt(72, 72, c => {
     switch (kind) {
       case 'bumper':

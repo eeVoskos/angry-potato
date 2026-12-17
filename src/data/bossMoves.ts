@@ -21,7 +21,7 @@ interface Technique {
 const moves = {
   raidAxe:    { family: 'lob',   tell: .82, recovery: 1.55, radius: 2.2, beats: 1, power: 1 },
   jab:        { family: 'sweep', tell: .54, recovery: .88, radius: 1.55, beats: 1, power: .80 },
-  raidClap:   { family: 'jump',  tell: .70, recovery: .98, radius: 2.9, beats: 1, power: 1.15, height: 4.3 },
+  raidCleave: { family: 'sweep', tell: .70, recovery: 1.24, radius: 1.75, beats: 2, power: .78, reach: 4.4 },
   bull:       { family: 'rush',  tell: 1.15, recovery: 1.65, radius: 1.25, beats: 1, power: 1, pace: 18 },
   boarding:   { family: 'sweep', tell: .55, recovery: 1.24, radius: 1.28, beats: 2, power: .66 },
   lidCounter: { family: 'sweep', tell: .98, recovery: 1.58, radius: 1.7, beats: 1, power: 1, shield: true },
@@ -38,9 +38,9 @@ const moves = {
   starting:   { family: 'rush',  tell: .73, recovery: 1.25, radius: 1.12, beats: 1, power: .95, pace: 19 },
   hairpin:    { family: 'rush',  tell: .62, recovery: 1.58, radius: 1.25, beats: 2, power: .69, pace: 17, reach: 11, skid: true },
   lastLap:    { family: 'rush',  tell: .58, recovery: 1.82, radius: 1.25, beats: 2, power: .77, reach: 15, pace: 22 },
-  aftershock: { family: 'pound', tell: .87, recovery: 1.42, radius: 3.35, beats: 1, power: 1 },
-  twoPalm:    { family: 'rush',  tell: .88, recovery: 1.53, radius: 1.7, beats: 1, power: 1, reach: 11, pace: 11 },
-  secondStomp:{ family: 'pound', tell: .72, recovery: 1.78, radius: 3.65, beats: 2, power: .80 },
+  captainCut: { family: 'sweep', tell: .68, recovery: 1.45, radius: 1.48, beats: 1, power: 1, reach: 4.2 },
+  deckLunge:  { family: 'rush',  tell: .88, recovery: 1.53, radius: 1.35, beats: 1, power: 1, reach: 9.5, pace: 13 },
+  captainParry: { family: 'sweep', tell: .72, recovery: 1.78, radius: 1.36, beats: 2, power: .72, reach: 3.7 },
   cinderCross:{ family: 'lob',   tell: .65, recovery: 1.3, radius: 1.65, beats: 2, power: .72 },
   smokeDash:  { family: 'rush',  tell: .65, recovery: 1.38, radius: 1.12, beats: 1, power: .93, pace: 19 },
   vents:      { family: 'zone',  tell: .68, recovery: 1.73, radius: 2.45, beats: 3, power: .68 },
@@ -55,13 +55,13 @@ const moves = {
 export type BossMove = keyof typeof moves;
 export const TECHNIQUES: Record<BossMove, Technique> = moves;
 export const BOSS_MOVE_NAMES: Record<BossMove, string> = {
-  raidAxe: 'Stuck Axe', jab: 'Quick Jab', raidClap: 'Leaping Clap', bull: 'Bull Rush',
+  raidAxe: 'Stuck Axe', jab: 'Viking Axe Chop', raidCleave: 'Double Cleave', bull: 'Axe Rush',
   boarding: 'Boarding Flurry', lidCounter: 'Lid Counter', rigging: 'Rigging Swing',
   barrel: 'Barrel Vault', tears: 'Tear Puffs', slip: 'Slipped Landing',
   banked: 'Banked Roll', bellflower: 'Bellflower Hop', overroll: 'Overroll',
   oneTwo: 'One–Two', haymaker: 'Haymaker', rebound: 'Rope Rebound',
   starting: 'Starting Dash', hairpin: 'Hairpin Skid', lastLap: 'Last Lap',
-  aftershock: 'Deck Stomp', twoPalm: 'Boarding Rush', secondStomp: 'Second Stomp',
+  captainCut: 'Cutlass Sweep', deckLunge: 'Boarding Lunge', captainParry: 'Captain’s Riposte',
   cinderCross: 'Cinder Cross', smokeDash: 'Smoke Dash', vents: 'Caldera Vents',
   counter: 'Royal Counter', thrust: 'Pennant Thrust', gateCrash: 'Gate Crash',
   volley: 'Boardwalk Volley', slideDive: 'Slide Dive', waveRun: 'Wave-Pool Run',
@@ -69,13 +69,13 @@ export const BOSS_MOVE_NAMES: Record<BossMove, string> = {
 interface Repertoire { signature: BossMove; near: BossMove; far: BossMove; enraged: BossMove }
 
 export const REPERTOIRE: Record<VeggieKind, Repertoire> = {
-  carrot:   { signature: 'raidAxe',    near: 'jab',       far: 'raidAxe',   enraged: 'raidClap' },
+  carrot:   { signature: 'raidAxe',    near: 'jab',       far: 'raidAxe',   enraged: 'raidCleave' },
   parsnip:  { signature: 'boarding',  near: 'lidCounter',far: 'rigging',   enraged: 'rigging' },
   onion:    { signature: 'barrel',    near: 'slip',      far: 'tears',     enraged: 'slip' },
   sprout:   { signature: 'banked',    near: 'bellflower',far: 'bellflower',enraged: 'overroll' },
   broccoli: { signature: 'oneTwo',    near: 'haymaker',  far: 'rebound',   enraged: 'rebound' },
   radish:   { signature: 'starting',  near: 'hairpin',   far: 'hairpin',   enraged: 'lastLap' },
-  turnip:   { signature: 'aftershock',near: 'aftershock',far: 'twoPalm',   enraged: 'secondStomp' },
+  turnip:   { signature: 'captainCut', near: 'captainParry', far: 'deckLunge', enraged: 'captainParry' },
   pepper:   { signature: 'cinderCross',near:'smokeDash',  far: 'smokeDash', enraged: 'vents' },
   eggplant: { signature: 'counter',   near: 'thrust',    far: 'gateCrash', enraged: 'gateCrash' },
   celery:   { signature: 'volley',    near: 'slideDive', far: 'waveRun',   enraged: 'waveRun' },

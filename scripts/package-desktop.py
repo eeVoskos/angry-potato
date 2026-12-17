@@ -111,7 +111,11 @@ def build_mac(work, web, arch, archive):
     volume = work / "volume"
     volume.mkdir()
     bundle = volume / f"{NAME}.app"
-    (runtime / "Electron.app").rename(bundle)
+    # A fresh bundle directory gives Finder this build's creation date.
+    # Electron's ZIP entry is dated January 1, 1980.
+    bundle.mkdir()
+    for entry in (runtime / "Electron.app").iterdir():
+        entry.rename(bundle / entry.name)
     contents = bundle / "Contents"
     resources = contents / "Resources"
     (contents / "MacOS" / "Electron").rename(contents / "MacOS" / NAME)
