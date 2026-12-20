@@ -1,0 +1,301 @@
+name: Release Desktop Builds
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      upload_r2:
+        description: 'Upload builds to Cloudflare R2 (downloads.stheo.dev)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-and-build-web:
+    name: Verify Main Ancestor, Tests, and Web Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify commit is on main
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor "${GITHUB_SHA}" "origin/main"; then
+            echo "::error::Commit ${GITHUB_SHA} (${GITHUB_REF_NAME}) is not on origin/main. Merge into main before publishing desktop builds."
+            exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build production web bundle
+        run: |
+          npm run build
+          test -f dist/index.html
+
+      - name: Upload web-dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          if-no-files-found: error
+          include-hidden-files: false
+          path: dist/
+
+  package-macos:
+    name: Package macOS (arm64 and x64)
+    needs: verify-and-build-web
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download web-dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: dist
+
+      - name: Cache Electron macOS runtimes
+        uses: actions/cache@v4
+        with:
+          path: release/.electron-cache
+          key: electron-macos-45.5.0-${{ hashFiles('scripts/package-desktop.py') }}
+          restore-keys: |
+            electron-macos-45.5.0-
+
+      - name: Ensure Electron macOS runtimes are cached and package arm64 + x64
+        run: |
+          set -euo pipefail
+          mkdir -p release/.electron-cache
+          for arch in arm64 x64; do
+            zip="release/.electron-cache/electron-v45.5.0-darwin-${arch}.zip"
+            if [ ! -f "${zip}" ]; then
+              curl --fail --location --retry 2 --output "${zip}" \
+                "https://github.com/electron/electron/releases/download/v45.5.0/electron-v45.5.0-darwin-${arch}.zip"
+            fi
+            python3 -B scripts/package-desktop.py macos --arch "${arch}" --web-dir dist --runtime-zip "${zip}"
+          done
+
+      - name: Upload macOS release archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          if-no-files-found: error
+          path: |
+            release/macOS-arm64/*.dmg
+            release/macOS-x64/*.dmg
+
+  package-windows:
+    name: Package Windows (x64)
+    needs: verify-and-build-web
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download web-dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: dist
+
+      - name: Cache Electron Windows runtime
+        uses: actions/cache@v4
+        with:
+          path: release/.electron-cache
+          key: electron-win-45.5.0-${{ hashFiles('scripts/package-desktop.py') }}
+          restore-keys: |
+            electron-win-45.5.0-
+
+      - name: Ensure Electron Windows runtime is cached and package x64
+        run: |
+          set -euo pipefail
+          mkdir -p release/.electron-cache
+          zip="release/.electron-cache/electron-v45.5.0-win32-x64.zip"
+          if [ ! -f "${zip}" ]; then
+            curl --fail --location --retry 2 --output "${zip}" \
+              "https://github.com/electron/electron/releases/download/v45.5.0/electron-v45.5.0-win32-x64.zip"
+          fi
+          python3 -B scripts/package-desktop.py windows --arch x64 --web-dir dist --runtime-zip "${zip}"
+
+      - name: Upload Windows release archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          if-no-files-found: error
+          path: |
+            release/Windows-x64/*.zip
+
+  upload-to-r2:
+    name: Upload Desktop Builds to Cloudflare R2
+    if: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.upload_r2 != false) }}
+    needs:
+      - verify-and-build-web
+      - package-macos
+      - package-windows
+    runs-on: ubuntu-latest
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_BUCKET: downloads
+      R2_PREFIX: projects/games/angry-potato
+    steps:
+      - name: Verify R2 secrets are configured
+        run: |
+          for v in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY R2_ENDPOINT; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Missing required GitHub Actions secret for ${v}"
+              exit 1
+            fi
+          done
+
+      - name: Download macOS release archives
+        uses: actions/download-artifact@v4
+        with:
+          name: release-macos
+          path: artifacts
+
+      - name: Download Windows release archive
+        uses: actions/download-artifact@v4
+        with:
+          name: release-windows
+          path: artifacts
+
+      - name: Upload versioned archives, update latest.* pointers, and publish SHA256SUMS.txt
+        run: |
+          set -euo pipefail
+          mkdir -p sums
+
+          upload_platform() {
+            local plat="$1"
+            local ext="$2"
+            local ctype="$3"
+            local file_path
+            file_path=$(find artifacts -type f -path "*/${plat}/Angry-Potato-*.${ext}" | head -n 1)
+            if [ -z "${file_path}" ]; then
+              echo "::error::Missing build archive for ${plat} (*.${ext})"
+              find artifacts -type f
+              exit 1
+            fi
+            local filename
+            filename=$(basename "${file_path}")
+            local versioned_key="${R2_PREFIX}/${plat}/${filename}"
+            local latest_key="${R2_PREFIX}/${plat}/latest.${ext}"
+
+            echo "==> Uploading versioned ${versioned_key}"
+            aws s3 cp "${file_path}" "s3://${R2_BUCKET}/${versioned_key}" \
+              --endpoint-url "${R2_ENDPOINT}" \
+              --content-type "${ctype}" \
+              --content-disposition "attachment; filename=\"${filename}\"" \
+              --cache-control "public, max-age=31536000, immutable"
+
+            echo "==> Updating server-side copy ${latest_key}"
+            aws s3 cp "s3://${R2_BUCKET}/${versioned_key}" "s3://${R2_BUCKET}/${latest_key}" \
+              --endpoint-url "${R2_ENDPOINT}" \
+              --metadata-directive REPLACE \
+              --content-type "${ctype}" \
+              --content-disposition "attachment; filename=\"${filename}\"" \
+              --cache-control "public, max-age=60"
+
+            local sha
+            sha=$(sha256sum "${file_path}" | awk '{print $1}')
+            echo "${sha}  ${plat}/${filename}" >> sums/SHA256SUMS.txt
+          }
+
+          upload_platform "macOS-arm64" "dmg" "application/x-apple-diskimage"
+          upload_platform "macOS-x64" "dmg" "application/x-apple-diskimage"
+          upload_platform "Windows-x64" "zip" "application/zip"
+
+          aws s3 cp sums/SHA256SUMS.txt "s3://${R2_BUCKET}/${R2_PREFIX}/SHA256SUMS.txt" \
+            --endpoint-url "${R2_ENDPOINT}" \
+            --content-type "text/plain; charset=utf-8" \
+            --cache-control "public, max-age=300"
+
+      - name: Verify live latest.* links on downloads.stheo.dev
+        run: |
+          set -euo pipefail
+          for rel in \
+            "macOS-arm64/latest.dmg" \
+            "macOS-x64/latest.dmg" \
+            "Windows-x64/latest.zip" \
+            "SHA256SUMS.txt"; do
+            url="https://downloads.stheo.dev/${R2_PREFIX}/${rel}"
+            echo "Checking ${url}"
+            curl -sfI "${url}" | grep -iE '^(HTTP/|content-length|content-disposition|cache-control)'
+          done
+
+  publish-github-release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs:
+      - verify-and-build-web
+      - package-macos
+      - package-windows
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download macOS release archives
+        uses: actions/download-artifact@v4
+        with:
+          name: release-macos
+          path: artifacts/macos
+
+      - name: Download Windows release archive
+        uses: actions/download-artifact@v4
+        with:
+          name: release-windows
+          path: artifacts/windows
+
+      - name: Collect archives and generate SHA256SUMS.txt
+        run: |
+          mkdir -p dist-release
+          find artifacts -type f -name 'Angry-Potato-*' -exec cp -v {} dist-release/ \;
+          count=$(ls -1 dist-release/Angry-Potato-* 2>/dev/null | wc -l | tr -d ' ')
+          if [ "${count}" -ne 3 ]; then
+            echo "::error::Expected 3 desktop release archives in dist-release/, found ${count}"
+            ls -la dist-release/
+            exit 1
+          fi
+          (cd dist-release && sha256sum Angry-Potato-* > SHA256SUMS.txt)
+          cat dist-release/SHA256SUMS.txt
+
+      - name: Create or update GitHub Release and upload assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" \
+              dist-release/Angry-Potato-* \
+              dist-release/SHA256SUMS.txt \
+              --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              --verify-tag \
+              --title "Angry Potato ${GITHUB_REF_NAME}" \
+              --generate-notes \
+              dist-release/Angry-Potato-* \
+              dist-release/SHA256SUMS.txt
+          fi
