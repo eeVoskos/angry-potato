@@ -195,7 +195,7 @@ jobs:
             local ext="$2"
             local ctype="$3"
             local file_path
-            file_path=$(find artifacts -type f -path "*/${plat}/Angry-Potato-*.${ext}" | head -n 1)
+            file_path=$(find artifacts -type f -name "Angry-Potato-*-${plat}.${ext}" | head -n 1)
             if [ -z "${file_path}" ]; then
               echo "::error::Missing build archive for ${plat} (*.${ext})"
               find artifacts -type f
