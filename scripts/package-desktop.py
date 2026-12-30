@@ -125,10 +125,11 @@ def build_mac(work, web, arch, archive):
     # macOS plist versions are numeric; the game and DMG carry the full playtest ID.
     numeric_version = web.version.split("-", 1)[0]
     info.update(CFBundleName=NAME, CFBundleDisplayName=NAME, CFBundleExecutable=NAME,
-                CFBundleIdentifier=BUNDLE_ID, CFBundleVersion=numeric_version, CFBundleShortVersionString=numeric_version,
+                CFBundleIdentifier=BUNDLE_ID, CFBundleIconFile="AngryPotato.icns", CFBundleVersion=numeric_version, CFBundleShortVersionString=numeric_version,
                 LSApplicationCategoryType="public.app-category.action-games")
     info_file.write_bytes(plistlib.dumps(info))
-    shutil.copyfile(ROOT / "desktop" / "AngryPotato.icns", resources / info["CFBundleIconFile"])
+    (resources / "electron.icns").unlink()
+    shutil.copyfile(ROOT / "desktop" / "AngryPotato.icns", resources / "AngryPotato.icns")
     licenses = resources / "licenses"
     licenses.mkdir()
     shutil.copyfile(runtime / "LICENSE", licenses / "Electron-LICENSE.txt")
@@ -150,7 +151,9 @@ def build_windows(work, web, archive):
     folder = work / NAME
     with zipfile.ZipFile(archive) as runtime:
         runtime.extractall(folder)
-    (folder / "electron.exe").rename(folder / f"{NAME}.exe")
+    electron = folder / "electron.exe"
+    run("node", ROOT / "scripts/patch-exe.mjs", electron, folder / f"{NAME}.exe", ROOT / "desktop/AngryPotato.ico", web.version)
+    electron.unlink()
     resources = folder / "resources"
     install_game(resources, web)
     shutil.copyfile(ROOT / "desktop/AngryPotato.ico", resources / "app/AngryPotato.ico")

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Gave the desktop builds the headband Potato app icon, shown in Finder, the Dock, Explorer and the taskbar. **Angry Potato.exe** now carries the game's own icon, name and version details instead of Electron's.
+
 ## v0.1-20261214T131056Z — 2026-12-14
 
 - Redrew all four playable fighters with two thin ink hands. Weapons and shields follow the drawn grips in combat, and the workshop previews use the same swing poses.
