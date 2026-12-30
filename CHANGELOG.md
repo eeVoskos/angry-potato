@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Links to the game now show a preview card with new key art and a short description.
+
 ## v0.1-20261214T131056Z — 2026-12-14
 
 - Redrew all four playable fighters with two thin ink hands. Weapons and shields follow the drawn grips in combat, and the workshop previews use the same swing poses.
